@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import type { InboxSnapshot } from "../shared/comments";
-
-type Filter = "new" | "unanswered" | "responded" | "unknown" | "all";
+import type { InboxFilter, InboxSnapshot, InboxSort } from "../shared/comments";
+import { selectInboxItems } from "../shared/comments";
 
 /** Channel-scoped read-only triage, deliberately distinct from posting replies. */
 export function CommentsInbox() {
   const [inbox, setInbox] = useState<InboxSnapshot | null>(null);
-  const [filter, setFilter] = useState<Filter>("new");
+  const [filter, setFilter] = useState<InboxFilter>("new");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<InboxSort>("attention");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -41,11 +42,7 @@ export function CommentsInbox() {
     finally { setBusy(false); }
   }
   const items = inbox?.items ?? [];
-  const displayed = items.filter(item => filter === "all" ||
-    (filter === "new" && item.unread) ||
-    (filter === "unanswered" && item.response === "unanswered") ||
-    (filter === "responded" && item.response === "responded") ||
-    (filter === "unknown" && item.response === "unknown"));
+  const displayed = selectInboxItems(items, filter, query, sort);
   const filters: { value: Filter; title: string; count: number }[] = [
     { value: "new", title: "New / updated", count: items.filter(i => i.unread).length },
     { value: "unanswered", title: "Needs response", count: items.filter(i => i.response === "unanswered").length },
@@ -63,8 +60,18 @@ export function CommentsInbox() {
       <button className="button primary" type="button" disabled={busy}
         onClick={() => void refresh()}>{busy ? "Refreshing…" : "Refresh comments"}</button>
       <label htmlFor="comment-filter">Show</label>
-      <select id="comment-filter" value={filter} onChange={e => setFilter(e.target.value as Filter)}>
+      <select id="comment-filter" value={filter} onChange={e => setFilter(e.target.value as InboxFilter)}>
         {filters.map(f => <option value={f.value} key={f.value}>{f.title} ({f.count})</option>)}
+      </select>
+      <label htmlFor="comment-search">Search loaded comments</label>
+      <input id="comment-search" type="search" value={query} maxLength={100}
+        placeholder="Author, text or video ID"
+        onChange={e => setQuery(e.target.value)}/>
+      <label htmlFor="comment-sort">Order</label>
+      <select id="comment-sort" value={sort}
+        onChange={e => setSort(e.target.value as InboxSort)}>
+        <option value="attention">Needs attention first</option>
+        <option value="recent">Most recently updated</option>
       </select>
     </div>
     {error && <p role="alert" className="alert">{error}</p>}
@@ -73,9 +80,11 @@ export function CommentsInbox() {
       Last refreshed {new Date(inbox.fetchedAt).toLocaleString()}.
       Showing up to 100 recent threads{inbox.complete ? "." : "; more older threads exist beyond this snapshot."}
       {" "}A reply status is unknown if YouTube returned only some replies.
+      {" "}Showing {displayed.length} of {items.length} loaded threads after local filters.
+      Search and order do not request more data from YouTube.
     </p> : !loading && <p className="field-note">Choose Refresh comments to load a recent snapshot.
       Refresh requires your own connected and synced YouTube channel.</p>}
-    {!loading && inbox && !displayed.length && <p>No comments match this filter in the current snapshot.</p>}
+    {!loading && inbox && !displayed.length && <p>No comments match the selected filter and search in the current snapshot.</p>}
     <div className="research-results">
       {displayed.map(item => <article className="change-card research-result" key={item.id}>
         <div className="change-card-heading">
