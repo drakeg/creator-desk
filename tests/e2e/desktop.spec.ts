@@ -748,6 +748,7 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await inbox.getByRole("button", { name: "Refresh comments" }).click();
   await expect(inbox.getByRole("heading", { name: "Helpful viewer" })).toBeVisible();
   await expect(inbox.getByText("No channel reply in this thread")).toBeVisible();
+  await expect(inbox.getByRole("button", { name: "Copy reply context" })).toBeVisible();
   await inbox.getByRole("button", { name: "Mark reviewed" }).click();
   await inbox.getByLabel("Show").selectOption("new");
   await expect(inbox.getByText("No comments match the selected filter and search in the current snapshot.")).toBeVisible();
