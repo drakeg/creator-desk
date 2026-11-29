@@ -77,6 +77,18 @@ export function selectInboxItems(
       : b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
 }
 
+/** Copy only a local, user-selected comment for manual reply preparation.
+ * Never construct a write request or expose credentials. */
+export function commentReplyContext(item: InboxItem): string {
+  return [
+    `Author: ${item.author || "YouTube viewer"}`,
+    `Comment: ${item.text || "(No text available)"}`,
+    `Video ID: ${item.videoId ?? "Unavailable"}`,
+    `Comment ID: ${item.commentId}`,
+    "Reply draft (review and post manually on YouTube):",
+  ].join("\n");
+}
+
 export function parseThreads(
   pages: z.infer<typeof threadPage>[],
   ownChannelId: string,
