@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inboxSnapshot, parseThreads, selectInboxItems, threadPage } from "../../src/shared/comments";
+import { commentReplyContext, inboxSnapshot, parseThreads, selectInboxItems, threadPage } from "../../src/shared/comments";
 
 const channel = "UC1234567890123456789012";
 const other = "UC0000000000000000000000";
@@ -79,6 +79,18 @@ describe("channel comments triage", () => {
     expect(selectInboxItems(items, "all", "", "recent").map(x => x.id))
       .toEqual(["a", "b", "c", "d"]);
     expect(items.map(x => x.id)).toEqual(["a", "b", "c", "d"]);
+  });
+  it("formats selected comment context for manual replies without inventing a response", () => {
+    const item = parse([thread("thread", 0)]).items[0]!;
+    const value = commentReplyContext(item);
+    expect(value).toContain("Author: viewer");
+    expect(value).toContain("Comment: Useful video!");
+    expect(value).toContain("Video ID: abcdefghijk");
+    expect(value).toContain("Comment ID: thread-top");
+    expect(value).toContain("post manually on YouTube");
+    expect(value).not.toContain("Bearer");
+    expect(commentReplyContext({ ...item, author: "", text: "", videoId: null }))
+      .toContain("Video ID: Unavailable");
   });
   it("validates bad comment thread data", () => {
     expect(threadPage.safeParse({ items: [{ ...thread("x", 0), snippet: {
