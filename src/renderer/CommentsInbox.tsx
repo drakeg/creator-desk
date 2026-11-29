@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { InboxFilter, InboxSnapshot, InboxSort } from "../shared/comments";
-import { selectInboxItems } from "../shared/comments";
+import { commentReplyContext, selectInboxItems } from "../shared/comments";
 
 /** Channel-scoped read-only triage, deliberately distinct from posting replies. */
 export function CommentsInbox() {
@@ -11,6 +11,7 @@ export function CommentsInbox() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   useEffect(() => {
     let active = true;
     void window.desktop.getCommentsInbox()
@@ -31,6 +32,15 @@ export function CommentsInbox() {
       else setError(r.error.message);
     } catch { setError("Comments could not be refreshed. Existing data is preserved."); }
     finally { setBusy(false); }
+  }
+  async function copyContext(item: InboxSnapshot["items"][number]) {
+    setError(""); setNotice("");
+    try {
+      await navigator.clipboard.writeText(commentReplyContext(item));
+      setNotice(`Copied context for ${item.author || "YouTube viewer"}. Write and post your reply manually on YouTube.`);
+    } catch {
+      setError("Could not copy this comment. Clipboard access may be unavailable.");
+    }
   }
   async function markRead(id: string) {
     setBusy(true); setError("");
@@ -75,6 +85,7 @@ export function CommentsInbox() {
       </select>
     </div>
     {error && <p role="alert" className="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
     {loading && <p role="status">Loading saved comments…</p>}
     {inbox ? <p className="field-note" role="status">
       Last refreshed {new Date(inbox.fetchedAt).toLocaleString()}.
@@ -104,6 +115,8 @@ export function CommentsInbox() {
                 .then(r => { if (!r.ok) setError(r.error.message); })
                 .catch(() => setError("Could not open the video's source."));
             }}>Open video</button>}
+          <button className="button secondary" type="button"
+            onClick={() => void copyContext(item)}>Copy reply context</button>
           {item.unread && <button className="button secondary" type="button"
             disabled={busy} onClick={() => void markRead(item.id)}>Mark reviewed</button>}
         </div>
