@@ -48,6 +48,35 @@ export const inboxSnapshot = z.object({
 export type InboxSnapshot = z.infer<typeof inboxSnapshot>;
 export const readCommentInput = z.object({ id: commentId }).strict();
 
+export type InboxFilter = "new" | "unanswered" | "responded" | "unknown" | "all";
+export type InboxSort = "attention" | "recent";
+export type InboxItem = InboxSnapshot["items"][number];
+
+/** Local-only triage. A response with unknown coverage must not be called unanswered. */
+export function selectInboxItems(
+  items: readonly InboxItem[],
+  filter: InboxFilter,
+  query: string,
+  sort: InboxSort,
+): InboxItem[] {
+  const term = query.trim().toLocaleLowerCase();
+  const matches = (item: InboxItem) => filter === "all" ||
+    (filter === "new" && item.unread) ||
+    (filter === "unanswered" && item.response === "unanswered") ||
+    (filter === "responded" && item.response === "responded") ||
+    (filter === "unknown" && item.response === "unknown");
+  const priority = (item: InboxItem) => item.unread
+    ? 0 : item.response === "unanswered"
+      ? 1 : item.response === "unknown" ? 2 : 3;
+  return items.filter(item => matches(item) &&
+    (!term || [item.author, item.text, item.videoId ?? ""]
+      .some(value => value.toLocaleLowerCase().includes(term))))
+    .sort((a, b) => sort === "attention"
+      ? priority(a) - priority(b) ||
+        b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)
+      : b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+}
+
 export function parseThreads(
   pages: z.infer<typeof threadPage>[],
   ownChannelId: string,
