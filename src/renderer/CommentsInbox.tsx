@@ -43,7 +43,7 @@ export function CommentsInbox() {
   }
   const items = inbox?.items ?? [];
   const displayed = selectInboxItems(items, filter, query, sort);
-  const filters: { value: Filter; title: string; count: number }[] = [
+  const filters: { value: InboxFilter; title: string; count: number }[] = [
     { value: "new", title: "New / updated", count: items.filter(i => i.unread).length },
     { value: "unanswered", title: "Needs response", count: items.filter(i => i.response === "unanswered").length },
     { value: "responded", title: "Responded", count: items.filter(i => i.response === "responded").length },
