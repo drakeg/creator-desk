@@ -750,8 +750,16 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await expect(inbox.getByText("No channel reply in this thread")).toBeVisible();
   await inbox.getByRole("button", { name: "Mark reviewed" }).click();
   await inbox.getByLabel("Show").selectOption("new");
-  await expect(inbox.getByText("No comments match this filter in the current snapshot.")).toBeVisible();
+  await expect(inbox.getByText("No comments match the selected filter and search in the current snapshot.")).toBeVisible();
   await inbox.getByLabel("Show").selectOption("unanswered");
+  await expect(inbox.getByRole("heading", { name: "Helpful viewer" })).toBeVisible();
+  await expect(inbox.getByLabel("Order")).toHaveValue("attention");
+  await inbox.getByLabel("Search loaded comments").fill("does-not-match");
+  await expect(inbox.getByRole("heading", { name: "Helpful viewer" })).toHaveCount(0);
+  await expect(inbox.getByText("No comments match the selected filter and search in the current snapshot.")).toBeVisible();
+  await inbox.getByLabel("Search loaded comments").fill("helpful");
+  await expect(inbox.getByRole("heading", { name: "Helpful viewer" })).toBeVisible();
+  await inbox.getByLabel("Order").selectOption("recent");
   await expect(inbox.getByRole("heading", { name: "Helpful viewer" })).toBeVisible();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
   const ownVideos = page.getByRole("region", { name: "Your channel videos" });
