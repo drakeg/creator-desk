@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendSuggestedTag, approvedMetadataUpdate, changedOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, optimizationResult, optimizationRequest, reconcileOptimizationDraft } from "../../src/shared/optimization";
+import { appendSuggestedTag, approvedMetadataUpdate, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, optimizationResult, optimizationRequest, reconcileOptimizationDraft } from "../../src/shared/optimization";
 
 const record = optimizationResult.parse({
   videoId: "abcdefghijk", channelId: "UC1234567890123456789012",
@@ -118,6 +118,26 @@ describe("owner video metadata quality advice", () => {
   it("warns if the same metadata field changed locally and remotely", () => {
     const draft = { ...draftFromOptimization(record), title: "My better title" };
     const remote = { ...record, title: "Different current YouTube title" };
+    expect(reconcileOptimizationDraft(record, remote, draft)).toEqual({
+      draft, preserved: true, conflict: true,
+    });
+  });
+  it("identifies only fields edited both locally and remotely to different values", () => {
+    const draft = { ...draftFromOptimization(record),
+      title: "My revised title", description: "My description" };
+    const remote = { ...record, title: "A different remote title", tags: ["new tag"] };
+    expect(conflictingOptimizationFields(record, remote, draft)).toEqual(["title"]);
+    expect(conflictingOptimizationFields(record, remote, {
+      ...draft, title: remote.title,
+    })).toEqual([]);
+    expect(conflictingOptimizationFields(record, record, draft)).toEqual([]);
+  });
+  it("reports simultaneous conflicts in title, description and tags", () => {
+    const draft = { title: "Local title", description: "Local summary", tags: "local tag" };
+    const remote = { ...record, title: "Remote title",
+      description: "Remote summary", tags: ["remote tag"] };
+    expect(conflictingOptimizationFields(record, remote, draft))
+      .toEqual(["title", "description", "tags"]);
     expect(reconcileOptimizationDraft(record, remote, draft)).toEqual({
       draft, preserved: true, conflict: true,
     });
