@@ -41,6 +41,7 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 - Save/restore individual owner-video drafts in workspace-scoped SQLite settings with explicit Save/Remove actions, bounded to eight videos per workspace; compare saved baseline against current metadata before showing edits (current feature slice).
 - Add per-video proposed-field and unsaved-since-save indicators, and explicit field-by-field restore-to-current-YouTube controls (current feature slice).
 - Add automatic draft autosave and per-field remote-conflict resolution beyond manual reset (remaining future slice).
+- Validate chapter timestamp components (seconds and hour-format minutes below 60) with read-only warnings and regression fixtures (current feature slice).
 - Provide per-video progress states and prioritization, with honest unknown metrics.
 - Verify via fake/owned metadata fixtures and installed Electron tests. No autonomous YouTube writes.
 - Validate first pilot usability before expanding API cost or adding paid inference.
