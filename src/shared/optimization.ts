@@ -73,11 +73,21 @@ export function optimizationAdvice(data: OptimizationResult): {
   }
   // Check only timestamp-prefixed lines that look like chapter labels. Preserve
   // the creator's text; we do not generate or silently reorder chapters.
-  const chapterSeconds = chapterLines.map(line => {
+  const chapterParts = chapterLines.map(line => {
     const match = /^\s*((?:\d{1,2}:)?\d{1,2}:\d{2})\s+\S/.exec(line);
-    const parts = match![1]!.split(":").map(Number);
-    return parts.reduce((seconds, part) => seconds * 60 + part, 0);
+    return match![1]!.split(":").map(Number);
   });
+  // YouTube chapter timestamps use base-60 minutes/seconds. Check the
+  // component bounds instead of silently interpreting 1:75 as 2:15.
+  if (chapterParts.some(parts =>
+    parts.at(-1)! >= 60 || (parts.length === 3 && parts[1]! >= 60))) {
+    tips.push({
+      field: "description", label: "Review invalid chapter timestamps",
+      reason: "One or more chapter-style timestamps use seconds or minutes greater than 59. Check them against the actual video; no timestamps will be corrected automatically.",
+    });
+  }
+  const chapterSeconds = chapterParts.map(parts =>
+    parts.reduce((seconds, part) => seconds * 60 + part, 0));
   if (chapterSeconds.some((seconds, index) =>
     index > 0 && seconds <= chapterSeconds[index - 1]!)) {
     tips.push({
