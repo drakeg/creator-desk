@@ -85,6 +85,21 @@ describe("owner video metadata quality advice", () => {
     expect(description).toContain("2:40 Details");
     expect(needsMetadataReview({ ...record, description })).toBe(true);
   });
+  it("flags malformed chapter seconds or hour-format minutes without changing text", () => {
+    const invalid = "0:00 Intro\n1:75 Arrival\n1:60:00 Wrap-up";
+    const result = optimizationAdvice({ ...record, description: invalid });
+    const warning = result.tips.find(t => t.label === "Review invalid chapter timestamps");
+    expect(warning?.reason).toContain("no timestamps will be corrected automatically");
+    expect(needsMetadataReview({ ...record, description: invalid })).toBe(true);
+    expect(invalid).toContain("1:75 Arrival");
+  });
+  it("does not flag valid chapter boundary values or long-running videos", () => {
+    const result = optimizationAdvice({
+      ...record, description: "0:00 Intro\n59:59 Tour\n1:59:59 Outro\n2:00:00 Credits",
+    });
+    expect(result.tips.some(t => t.label === "Review invalid chapter timestamps")).toBe(false);
+    expect(result.tips.some(t => t.label === "Review chapter order")).toBe(false);
+  });
   it("accepts ascending hour-format chapter timestamps", () => {
     const result = optimizationAdvice({
       ...record, description: "0:00 Intro\n9:59 Tour\n1:00:00 Wrap-up",
