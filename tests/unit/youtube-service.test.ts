@@ -507,7 +507,9 @@ it("stops reach setup on restore/shutdown cancellation, disconnect, channel swit
     );
     expect(requests).toBe(1);
   }
-});
+// Windows CI can take over Vitest's 5-second default to run the four
+// independent cancellation scenarios under concurrent desktop test load.
+}, 15000);
 
 it("sets up reach, waits honestly, downloads reports and reopens cached results offline", async () => {
   const { SCOPES } = await import("../../src/main/youtube/oauth");
