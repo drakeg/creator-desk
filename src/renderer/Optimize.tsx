@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { OptimizationResult, OptimizationField, ApprovedMetadataUpdate } from "../shared/optimization";
-import { appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, reconcileOptimizationDraft, selectedMetadata } from "../shared/optimization";
+import { appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, reconcileOptimizationDraft, selectedMetadata, shouldAutosaveOptimizationDraft } from "../shared/optimization";
 import { ownedShortsUploads } from "../shared/owned-shorts";
 import type { ChannelHistory, YouTubeState } from "../shared/youtube";
 
@@ -25,6 +25,8 @@ export function Optimize() {
   const [savedDrafts, setSavedDrafts] = useState<Record<string, boolean>>({});
   const [savedSnapshots, setSavedSnapshots] = useState<Record<string, Draft>>({});
   const [conflicts, setConflicts] = useState<Record<string, OptimizationField[]>>({});
+  const [autosaveEnabled, setAutosaveEnabled] = useState<Record<string, boolean>>({});
+  const autosaveInFlight = useRef(new Set<string>());
 
   useEffect(() => {
     let active = true;
@@ -103,6 +105,43 @@ export function Optimize() {
     }, 900);
     return () => { active = false; clearInterval(timer); };
   }, [editor?.editingPending]);
+
+  // Autosave is local, opt-in per video and never enables YouTube publishing.
+  // A single in-flight write per video prevents older snapshots overtaking newer
+  // edits; completing a write re-evaluates any edits made during that write.
+  useEffect(() => {
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    for (const video of videos) {
+      const id = video.videoId;
+      const draft = drafts[id];
+      if (!draft || !!applying || autosaveInFlight.current.has(id)) continue;
+      const snapshot = savedDrafts[id] ? savedSnapshots[id] : draftOf(video);
+      if (!snapshot || !shouldAutosaveOptimizationDraft(
+        !!autosaveEnabled[id], draft, snapshot, conflicts[id] ?? [])) continue;
+      timers.push(setTimeout(() => {
+        if (autosaveInFlight.current.has(id)) return;
+        autosaveInFlight.current.add(id);
+        void window.desktop.saveOptimizationDraft({
+          videoId: id, channelId: video.channelId,
+          saved: { original: video, draft },
+        }).then(result => {
+          if (!result.ok) {
+            setError("Automatic local draft save failed. Your edits remain visible.");
+            return;
+          }
+          setSavedDrafts(current => ({ ...current, [id]: true }));
+          setSavedSnapshots(current => ({ ...current, [id]: { ...draft } }));
+        }).catch(() => {
+          setError("Automatic local draft save failed. Your edits remain visible.");
+        }).finally(() => {
+          autosaveInFlight.current.delete(id);
+          // A changed snapshot triggers the next debounced save if edits arrived
+          // during this write; unsuccessful writes remain available for manual retry.
+        });
+      }, 1800));
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [videos, drafts, conflicts, autosaveEnabled, savedDrafts, savedSnapshots, applying]);
 
   async function grantEditing() {
     setError("");
@@ -245,6 +284,8 @@ export function Optimize() {
     } catch { setError("Could not save this draft."); }
   }
   async function discardSavedDraft(video: OptimizationResult) {
+    // Removing a saved copy must not immediately create it again.
+    setAutosaveEnabled(current => ({ ...current, [video.videoId]: false }));
     try {
       const removed = await window.desktop.removeOptimizationDraft({
         videoId: video.videoId, channelId: video.channelId,
@@ -402,6 +443,15 @@ export function Optimize() {
                   disabled={!!applying} onClick={() => edit(video.videoId, "tags", video.tags.join(", "))}>
                   Restore current YouTube tags
                 </button>}
+                <label className="field-note">
+                  <input type="checkbox" checked={!!autosaveEnabled[video.videoId]}
+                    onChange={e => setAutosaveEnabled(current => ({
+                      ...current, [video.videoId]: e.target.checked,
+                    }))}/>
+                  Automatically save this video's local draft after edits (this session only)
+                </label>
+                <p className="field-note">Autosave pauses for unresolved YouTube conflicts.
+                  It never approves or publishes video changes.</p>
                 <div className="youtube-actions">
                   <button type="button" className="button secondary"
                     disabled={!!conflictingFields.length}
