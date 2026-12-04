@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendSuggestedTag, approvedMetadataUpdate, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, optimizationResult, optimizationRequest, reconcileOptimizationDraft, shouldAutosaveOptimizationDraft } from "../../src/shared/optimization";
+import { afterPendingOptimizationAutosave, appendSuggestedTag, approvedMetadataUpdate, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, optimizationResult, optimizationRequest, reconcileOptimizationDraft, shouldAutosaveOptimizationDraft } from "../../src/shared/optimization";
 
 const record = optimizationResult.parse({
   videoId: "abcdefghijk", channelId: "UC1234567890123456789012",
@@ -166,6 +166,23 @@ describe("owner video metadata quality advice", () => {
     expect(hasUnstoredOptimizationChanges({ ...saved, title: "Edited title" }, saved)).toBe(true);
     expect(hasUnstoredOptimizationChanges({ ...saved, tags: saved.tags + " " }, saved)).toBe(true);
     expect(hasUnstoredOptimizationChanges({ ...saved }, { ...saved })).toBe(false);
+  });
+  it("drains an in-flight autosave before removing a saved draft", async () => {
+    const order: string[] = [];
+    let completeSave: (() => void) | undefined;
+    const pending = new Promise<void>(resolve => { completeSave = resolve; });
+    const removal = afterPendingOptimizationAutosave(pending, async () => {
+      order.push("remove");
+      return "removed";
+    });
+    await Promise.resolve();
+    expect(order).toEqual([]);
+    order.push("saved");
+    completeSave!();
+    await expect(removal).resolves.toBe("removed");
+    expect(order).toEqual(["saved", "remove"]);
+    await expect(afterPendingOptimizationAutosave(undefined, async () => "removed"))
+      .resolves.toBe("removed");
   });
   it("autosaves only after explicit opt-in and never with unresolved conflicts", () => {
     const original = draftFromOptimization(record);
