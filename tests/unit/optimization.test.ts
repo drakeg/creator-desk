@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendSuggestedTag, approvedMetadataUpdate, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, optimizationResult, optimizationRequest, reconcileOptimizationDraft } from "../../src/shared/optimization";
+import { appendSuggestedTag, approvedMetadataUpdate, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, optimizationResult, optimizationRequest, reconcileOptimizationDraft, shouldAutosaveOptimizationDraft } from "../../src/shared/optimization";
 
 const record = optimizationResult.parse({
   videoId: "abcdefghijk", channelId: "UC1234567890123456789012",
@@ -166,6 +166,15 @@ describe("owner video metadata quality advice", () => {
     expect(hasUnstoredOptimizationChanges({ ...saved, title: "Edited title" }, saved)).toBe(true);
     expect(hasUnstoredOptimizationChanges({ ...saved, tags: saved.tags + " " }, saved)).toBe(true);
     expect(hasUnstoredOptimizationChanges({ ...saved }, { ...saved })).toBe(false);
+  });
+  it("autosaves only after explicit opt-in and never with unresolved conflicts", () => {
+    const original = draftFromOptimization(record);
+    const edited = { ...original, description: "A draft summary" };
+    expect(shouldAutosaveOptimizationDraft(false, edited, original, [])).toBe(false);
+    expect(shouldAutosaveOptimizationDraft(true, edited, original, [])).toBe(true);
+    expect(shouldAutosaveOptimizationDraft(true, edited, original, ["description"])).toBe(false);
+    expect(shouldAutosaveOptimizationDraft(true, original, original, [])).toBe(false);
+    expect(shouldAutosaveOptimizationDraft(true, edited, edited, [])).toBe(false);
   });
   it("filters only videos with rule-based metadata gaps without guessing performance", () => {
     expect(needsMetadataReview(record)).toBe(true);
