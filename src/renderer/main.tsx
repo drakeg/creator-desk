@@ -6,8 +6,7 @@ import { brand } from "./brand";
 
 document.title = brand.name;
 const root = document.documentElement;
-root.style.setProperty("--accent", brand.accent);
-root.style.setProperty("--focus", brand.accent);
+root.style.setProperty("--brand-light-accent", brand.accent);
 root.style.setProperty("--brand-dark-accent", brand.darkAccent);
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
