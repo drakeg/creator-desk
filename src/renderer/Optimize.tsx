@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { OptimizationResult, OptimizationField, ApprovedMetadataUpdate } from "../shared/optimization";
-import { appendSuggestedTag, changedOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, reconcileOptimizationDraft, selectedMetadata } from "../shared/optimization";
+import { appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, reconcileOptimizationDraft, selectedMetadata } from "../shared/optimization";
 import { ownedShortsUploads } from "../shared/owned-shorts";
 import type { ChannelHistory, YouTubeState } from "../shared/youtube";
 
@@ -24,6 +24,7 @@ export function Optimize() {
   const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
   const [savedDrafts, setSavedDrafts] = useState<Record<string, boolean>>({});
   const [savedSnapshots, setSavedSnapshots] = useState<Record<string, Draft>>({});
+  const [conflicts, setConflicts] = useState<Record<string, OptimizationField[]>>({});
 
   useEffect(() => {
     let active = true;
@@ -63,7 +64,13 @@ export function Optimize() {
             if (saved.ok && saved.value) {
               setSavedDrafts(current => ({ ...current, [item.id]: true }));
               setSavedSnapshots(current => ({ ...current, [item.id]: saved.value!.draft }));
-              if (restored?.conflict) setNotice("A saved draft conflicts with newer YouTube metadata. Review before approval.");
+              if (restored?.conflict) {
+                setConflicts(current => ({
+                  ...current, [item.id]: conflictingOptimizationFields(
+                    saved.value!.original, result.value, saved.value!.draft),
+                }));
+                setNotice("A saved draft conflicts with newer YouTube metadata. Resolve affected fields before approval.");
+              }
             } else if (!saved.ok) {
               setNotice("Saved drafts could not be read. Current YouTube metadata is shown.");
             }
@@ -129,6 +136,10 @@ export function Optimize() {
   function review(video: OptimizationResult) {
     const selection = proposals(video);
     if (!selection || !selection.approvedFields.length) return;
+    if ((conflicts[video.videoId] ?? []).length) {
+      setError("Resolve the conflicting draft fields before reviewing changes.");
+      return;
+    }
     const { proposed, approvedFields } = selection;
     const changed = approvedFields.some(field => field === "tags"
       ? JSON.stringify(proposed.tags) !== JSON.stringify(video.tags)
@@ -159,6 +170,7 @@ export function Optimize() {
       });
       if (removed.ok) setSavedDrafts(current => ({ ...current, [video.videoId]: false }));
       setSelectedFields(current => ({ ...current, [video.videoId]: [] }));
+      setConflicts(current => ({ ...current, [video.videoId]: [] }));
       setNotice(`YouTube confirmed and saved the approved changes to "${response.value.title}".`);
     } catch {
       setError("Update result is uncertain. Check the video on YouTube before retrying.");
@@ -177,10 +189,19 @@ export function Optimize() {
         : { draft: draftOf(result.value), preserved: false, conflict: false };
       setVideos(current => current.map(item => item.videoId === videoId ? result.value : item));
       setDrafts(current => ({ ...current, [videoId]: reconciled.draft }));
+      const newConflicts = previous && existingDraft
+        ? conflictingOptimizationFields(previous, result.value, existingDraft) : [];
+      setConflicts(current => ({
+        ...current, [videoId]: [
+          ...new Set([...(current[videoId] ?? []).filter(field =>
+            reconciled.draft[field] !== draftOf(result.value)[field]), ...newConflicts]),
+        ],
+      }));
       // A new remote baseline invalidates any prior field selections or approval.
       setSelectedFields(current => ({ ...current, [videoId]: [] }));
       setPendingApproval(null);
-      if (reconciled.conflict) setNotice("YouTube metadata changed while your draft was edited. Your edits were preserved; compare them against the refreshed video before approving.");
+      if (reconciled.conflict || (conflicts[videoId] ?? []).length)
+        setNotice("YouTube metadata changed while your draft was edited. Resolve conflicting fields before approval.");
       else if (reconciled.preserved) setNotice("Recommendations refreshed. Your unfinished edits were preserved; reselect any fields you want to approve.");
       else setNotice("Recommendations refreshed.");
     } catch {
@@ -192,6 +213,18 @@ export function Optimize() {
     setDrafts(current => ({
       ...current, [videoId]: { ...current[videoId]!, [key]: value },
     }));
+  }
+  function resolveConflict(video: OptimizationResult, field: OptimizationField, keepLocal: boolean) {
+    if (!keepLocal) edit(video.videoId, field, draftOf(video)[field]);
+    setConflicts(current => ({
+      ...current, [video.videoId]: (current[video.videoId] ?? []).filter(key => key !== field),
+    }));
+    setSelectedFields(current => ({ ...current, [video.videoId]:
+      (current[video.videoId] ?? []).filter(key => key !== field) }));
+    setPendingApproval(null);
+    setNotice(keepLocal
+      ? `Kept your local ${field} draft. Review the changed field before separately approving it.`
+      : `Restored the current YouTube ${field} in your local draft.`);
   }
   async function saveDraft(video: OptimizationResult) {
     const draft = drafts[video.videoId];
@@ -263,6 +296,7 @@ export function Optimize() {
         const savedSnapshot = savedDrafts[video.videoId]
           ? savedSnapshots[video.videoId] : draftOf(video);
         const unsavedChanges = !!draft && hasUnstoredOptimizationChanges(draft, savedSnapshot);
+        const conflictingFields = conflicts[video.videoId] ?? [];
         const selected = proposals(video);
         const hasSelectedChanges = !!selected && selected.approvedFields.some(field =>
           field === "tags" ? JSON.stringify(selected.proposed.tags) !== JSON.stringify(video.tags)
@@ -297,6 +331,10 @@ export function Optimize() {
                   ? "Local copy saved."
                   : "No unsaved local draft."}
             </p>}
+            {!!conflictingFields.length && <p role="alert" className="alert">
+              Saved draft differs from newer YouTube metadata in: {conflictingFields.join(", ")}.
+              Resolve each field below before reviewing or approving changes.
+            </p>}
             <ul>{advice.tips.map((tip, i) => <li key={i}>
               <strong>{tip.label}</strong> ({tip.field}): {tip.reason}
             </li>)}</ul>
@@ -317,6 +355,16 @@ export function Optimize() {
             <details>
               <summary>Edit recommendations for this video</summary>
               {draft && <div className="optimize-edit-fields">
+                {conflictingFields.map(field => <div key={field} role="group"
+                  aria-label={`Resolve ${field} conflict`}>
+                  <p className="field-note">Conflicting {field}: your local draft differs from newer YouTube metadata.</p>
+                  <div className="youtube-actions">
+                    <button type="button" className="button secondary"
+                      onClick={() => resolveConflict(video, field, true)}>Keep my {field} draft</button>
+                    <button type="button" className="button secondary"
+                      onClick={() => resolveConflict(video, field, false)}>Use current YouTube {field}</button>
+                  </div>
+                </div>)}
                 {advice.suggestedDescriptionOpening && !draft.description.trim() &&
                   <div>
                     <p><strong>Suggested description starter:</strong> {advice.suggestedDescriptionOpening}</p>
@@ -381,7 +429,8 @@ export function Optimize() {
                     </label>)}
                 </fieldset>
                 <button type="button" className="button primary"
-                  disabled={!editor?.editingConnected || !!applying || !hasSelectedChanges}
+                  disabled={!editor?.editingConnected || !!applying || !hasSelectedChanges ||
+                    !!conflictingFields.length}
                   onClick={() => review(video)}>Review selected changes</button>
                 {!editor?.editingConnected && <p className="field-note">Enable editing permission above to apply approved changes. Drafts can still be copied without it.</p>}
                 {approval && <section className="optimize-approval"
