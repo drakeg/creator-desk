@@ -27,6 +27,11 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 - **Creator MVP through v0.15.1:** topic Research, proactive owned-video Optimize feed, recent comments inbox, locally owned media Shorts, exact per-field YouTube approval, readback and audit. See [docs/release-notes.md](docs/release-notes.md).
 - **Recent merge work:** PRs #96–#98 improved metadata advice, added individual approval controls and created the v0.15.1 checkpoint. Merged code does not automatically prove publication or real-channel acceptance.
 
+## White-label foundation — current release increment
+
+- Publisher build-time product name and light/dark accent configuration with strict JSON validation, default Creator Desk identity and UI title/sidebar updates (current PR).
+- Installer icons, package identities, upgrade paths, OAuth publisher ownership, third-party notices and end-to-end branded release tests are **not yet complete**. See [white-label roadmap](docs/WHITE-LABEL.md). Do not describe this release as fully white-label.
+
 ## Next Sprint — Better creator recommendations
 
 **Goal:** Give a creator a practical, reviewable list of improvements that actually helps decide what to change, beyond character-count checks.

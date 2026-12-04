@@ -19,7 +19,7 @@ import {
   restoreInput,
   type Result,
 } from "../shared/contracts";
-import { closeSync, readSync } from "node:fs";
+import { closeSync, readSync, readFileSync } from "node:fs";
 import { openRegularFile } from "./storage/files";
 import { CredentialVault } from "./credentials";
 import { reachQuery } from "../shared/reach";
@@ -56,7 +56,17 @@ protocol.registerSchemesAsPrivileged([
     },
   },
 ]);
-app.setName("Creator Desk");
+// Built-in publisher configuration is validated by the build script, not
+// read from mutable workspace data or passed through renderer IPC.
+const brandName = (() => {
+  try {
+    const data: unknown = JSON.parse(readFileSync(join(__dirname, "branding.json"), "utf8"));
+    return z.object({ name: z.string().min(2).max(60) }).parse(data).name;
+  } catch {
+    return "Creator Desk";
+  }
+})();
+app.setName(brandName);
 const customData = process.env.CREATOR_DESK_DATA_DIR;
 if (customData) {
   if (!isAbsolute(customData))
