@@ -170,6 +170,20 @@ export function hasUnstoredOptimizationChanges(
   return draft.title !== snapshot.title ||
     draft.description !== snapshot.description || draft.tags !== snapshot.tags;
 }
+/** Identify which locally edited fields diverged from subsequent YouTube changes.
+ * Resolve each explicitly before new approval; no remote writes happen here. */
+export function conflictingOptimizationFields(
+  previous: OptimizationResult,
+  refreshed: OptimizationResult,
+  current: OptimizationDraft,
+): ("title" | "description" | "tags")[] {
+  const baseline = draftFromOptimization(previous);
+  const latest = draftFromOptimization(refreshed);
+  return (["title", "description", "tags"] as const).filter(field =>
+    current[field] !== baseline[field] &&
+    latest[field] !== baseline[field] &&
+    latest[field] !== current[field]);
+}
 export function reconcileOptimizationDraft(
   previous: OptimizationResult,
   refreshed: OptimizationResult,
@@ -183,9 +197,7 @@ export function reconcileOptimizationDraft(
   if (!editedFields.length) return { draft: incoming, preserved: false, conflict: false };
   const merged = { ...incoming };
   for (const field of editedFields) merged[field] = current[field];
-  const conflict = editedFields.some(field =>
-    incoming[field] !== original[field] && incoming[field] !== current[field],
-  );
+  const conflict = conflictingOptimizationFields(previous, refreshed, current).length > 0;
   return { draft: merged, preserved: true, conflict };
 }
 
