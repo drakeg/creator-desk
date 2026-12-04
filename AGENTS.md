@@ -5,6 +5,10 @@
 - Never write to a creator's YouTube channel without per-video, per-field explicit confirmation. Preserve unapproved title, description and tags exactly, and retain the checked-field audit trail.
 - Use GitHub issues and [tasks/plan.md](tasks/plan.md) for Sprint and backlog tracking. Describe intended scope, tests and acceptance in each PR. Fix build breaks in the current PR without unrelated feature changes.
 
+## White-label safeguards
+- Treat branding as a **build-time publisher configuration** until a complete, isolated installer identity and migration story exists. Never expose signing keys, OAuth secrets or arbitrary HTML/CSS in a brand configuration.
+- Default builds must keep the existing Creator Desk identity, asset paths and test fixtures unchanged. Never claim white-label installers before branded cross-platform installed-app, upgrade and license-notice verification is complete. See [docs/WHITE-LABEL.md](docs/WHITE-LABEL.md).
+
 ## README badge policy
 This repository follows [Mad Mallard Repository Standards](https://github.com/drakeg/madmallard-repository-standards), when that repository contains applicable documented rules. The central repository now publishes [AGENTS.md](https://github.com/drakeg/madmallard-repository-standards/blob/main/AGENTS.md), [CONTRIBUTING.md](https://github.com/drakeg/madmallard-repository-standards/blob/main/CONTRIBUTING.md), [ADOPTION.md](https://github.com/drakeg/madmallard-repository-standards/blob/main/ADOPTION.md) and a conservative badge tool. Follow those rules alongside this project-specific native desktop policy. Copy only applicable files, and do not overwrite app-specific behavior or treat mutable central main as a pinned reusable workflow.
 

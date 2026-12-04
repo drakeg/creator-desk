@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { CoreState, Result } from "../shared/contracts";
 import type { Destination } from "./Overview";
+import { brand } from "./brand";
 interface Props {
   state: CoreState | null;
   page: Destination;
@@ -51,9 +52,7 @@ export function Sidebar({
         <div className="brand-mark">
           <Clapperboard size={20} strokeWidth={1.6} />
         </div>
-        <span>
-          creator<span className="brand-light">desk</span>
-        </span>
+        <span>{brand.name}</span>
       </div>
       <div className="workspace-picker">
         <div className="workspace-avatar">
