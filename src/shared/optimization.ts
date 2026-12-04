@@ -184,6 +184,16 @@ export function conflictingOptimizationFields(
     latest[field] !== baseline[field] &&
     latest[field] !== current[field]);
 }
+/** Serialize a draft removal behind an already-started autosave.
+ * The caller must pause new saves before invoking this helper. */
+export async function afterPendingOptimizationAutosave<T>(
+  pending: Promise<void> | undefined,
+  remove: () => Promise<T>,
+): Promise<T> {
+  if (pending) await pending;
+  return remove();
+}
+
 /** Autosave is explicitly opted in, local-only, and suspended for conflicts.
  * It never constitutes permission to publish metadata to YouTube. */
 export function shouldAutosaveOptimizationDraft(
