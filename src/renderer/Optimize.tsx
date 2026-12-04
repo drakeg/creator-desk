@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { OptimizationResult, OptimizationField, ApprovedMetadataUpdate } from "../shared/optimization";
-import { appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, reconcileOptimizationDraft, selectedMetadata, shouldAutosaveOptimizationDraft } from "../shared/optimization";
+import { afterPendingOptimizationAutosave, appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, reconcileOptimizationDraft, selectedMetadata, shouldAutosaveOptimizationDraft } from "../shared/optimization";
 import { ownedShortsUploads } from "../shared/owned-shorts";
 import type { ChannelHistory, YouTubeState } from "../shared/youtube";
 
@@ -26,7 +26,8 @@ export function Optimize() {
   const [savedSnapshots, setSavedSnapshots] = useState<Record<string, Draft>>({});
   const [conflicts, setConflicts] = useState<Record<string, OptimizationField[]>>({});
   const [autosaveEnabled, setAutosaveEnabled] = useState<Record<string, boolean>>({});
-  const autosaveInFlight = useRef(new Set<string>());
+  const autosaveInFlight = useRef(new Map<string, Promise<void>>());
+  const autosavePaused = useRef(new Set<string>());
 
   useEffect(() => {
     let active = true;
@@ -114,14 +115,13 @@ export function Optimize() {
     for (const video of videos) {
       const id = video.videoId;
       const draft = drafts[id];
-      if (!draft || !!applying || autosaveInFlight.current.has(id)) continue;
+      if (!draft || !!applying || autosavePaused.current.has(id) || autosaveInFlight.current.has(id)) continue;
       const snapshot = savedDrafts[id] ? savedSnapshots[id] : draftOf(video);
       if (!snapshot || !shouldAutosaveOptimizationDraft(
         !!autosaveEnabled[id], draft, snapshot, conflicts[id] ?? [])) continue;
       timers.push(setTimeout(() => {
-        if (autosaveInFlight.current.has(id)) return;
-        autosaveInFlight.current.add(id);
-        void window.desktop.saveOptimizationDraft({
+        if (autosavePaused.current.has(id) || autosaveInFlight.current.has(id)) return;
+        const write = window.desktop.saveOptimizationDraft({
           videoId: id, channelId: video.channelId,
           saved: { original: video, draft },
         }).then(result => {
@@ -138,6 +138,7 @@ export function Optimize() {
           // A changed snapshot triggers the next debounced save if edits arrived
           // during this write; unsuccessful writes remain available for manual retry.
         });
+        autosaveInFlight.current.set(id, write);
       }, 1800));
     }
     return () => timers.forEach(clearTimeout);
@@ -196,6 +197,8 @@ export function Optimize() {
   async function apply(video: OptimizationResult) {
     const approval = pendingApproval;
     if (!approval || approval.original.videoId !== video.videoId || !editor?.editingConnected) return;
+    // Pause pending local autosaves before invoking an approved YouTube update.
+    autosavePaused.current.add(video.videoId);
     setApplying(video.videoId); setError(""); setNotice("");
     try {
       const response = await window.desktop.applyApprovedMetadata(approval);
@@ -203,17 +206,24 @@ export function Optimize() {
       setVideos(current => current.map(v => v.videoId === video.videoId ? response.value : v));
       setDrafts(current => ({ ...current, [video.videoId]: draftOf(response.value) }));
       setSavedSnapshots(current => ({ ...current, [video.videoId]: draftOf(response.value) }));
+      // Drain any already-submitted save so it cannot recreate a published draft.
       // A published draft is no longer an unfinished local draft.
-      const removed = await window.desktop.removeOptimizationDraft({
-        videoId: video.videoId, channelId: video.channelId,
-      });
+      const removed = await afterPendingOptimizationAutosave(
+        autosaveInFlight.current.get(video.videoId),
+        () => window.desktop.removeOptimizationDraft({
+          videoId: video.videoId, channelId: video.channelId,
+        }),
+      );
       if (removed.ok) setSavedDrafts(current => ({ ...current, [video.videoId]: false }));
       setSelectedFields(current => ({ ...current, [video.videoId]: [] }));
       setConflicts(current => ({ ...current, [video.videoId]: [] }));
       setNotice(`YouTube confirmed and saved the approved changes to "${response.value.title}".`);
     } catch {
       setError("Update result is uncertain. Check the video on YouTube before retrying.");
-    } finally { setPendingApproval(null); setApplying(""); }
+    } finally {
+      autosavePaused.current.delete(video.videoId);
+      setPendingApproval(null); setApplying("");
+    }
   }
   async function refresh(videoId: string) {
     setRefreshing(videoId);
@@ -284,17 +294,24 @@ export function Optimize() {
     } catch { setError("Could not save this draft."); }
   }
   async function discardSavedDraft(video: OptimizationResult) {
-    // Removing a saved copy must not immediately create it again.
-    setAutosaveEnabled(current => ({ ...current, [video.videoId]: false }));
+    // Stop queued autosaves synchronously and drain an already-submitted write
+    // before deleting; otherwise a slower save could resurrect the removed copy.
+    const id = video.videoId;
+    autosavePaused.current.add(id);
+    setAutosaveEnabled(current => ({ ...current, [id]: false }));
     try {
-      const removed = await window.desktop.removeOptimizationDraft({
-        videoId: video.videoId, channelId: video.channelId,
-      });
+      const removed = await afterPendingOptimizationAutosave(
+        autosaveInFlight.current.get(id),
+        () => window.desktop.removeOptimizationDraft({
+          videoId: video.videoId, channelId: video.channelId,
+        }),
+      );
       if (!removed.ok) { setError(removed.error.message); return; }
       setSavedDrafts(current => ({ ...current, [video.videoId]: false }));
       setSavedSnapshots(current => ({ ...current, [video.videoId]: draftOf(video) }));
       setNotice("Saved copy removed. Your current unsaved edits remain visible.");
     } catch { setError("Could not remove saved draft."); }
+    finally { autosavePaused.current.delete(id); }
   }
   const reviewCount = videos.filter(needsMetadataReview).length;
   const visibleVideos = onlyNeedsReview ? videos.filter(needsMetadataReview) : videos;
