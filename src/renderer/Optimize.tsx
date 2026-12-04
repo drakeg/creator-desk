@@ -197,6 +197,8 @@ export function Optimize() {
   async function apply(video: OptimizationResult) {
     const approval = pendingApproval;
     if (!approval || approval.original.videoId !== video.videoId || !editor?.editingConnected) return;
+    // Pause pending local autosaves before invoking an approved YouTube update.
+    autosavePaused.current.add(video.videoId);
     setApplying(video.videoId); setError(""); setNotice("");
     try {
       const response = await window.desktop.applyApprovedMetadata(approval);
@@ -204,6 +206,8 @@ export function Optimize() {
       setVideos(current => current.map(v => v.videoId === video.videoId ? response.value : v));
       setDrafts(current => ({ ...current, [video.videoId]: draftOf(response.value) }));
       setSavedSnapshots(current => ({ ...current, [video.videoId]: draftOf(response.value) }));
+      // Drain any already-submitted save so it cannot recreate a published draft.
+      await autosaveInFlight.current.get(video.videoId);
       // A published draft is no longer an unfinished local draft.
       const removed = await window.desktop.removeOptimizationDraft({
         videoId: video.videoId, channelId: video.channelId,
@@ -214,7 +218,10 @@ export function Optimize() {
       setNotice(`YouTube confirmed and saved the approved changes to "${response.value.title}".`);
     } catch {
       setError("Update result is uncertain. Check the video on YouTube before retrying.");
-    } finally { setPendingApproval(null); setApplying(""); }
+    } finally {
+      autosavePaused.current.delete(video.videoId);
+      setPendingApproval(null); setApplying("");
+    }
   }
   async function refresh(videoId: string) {
     setRefreshing(videoId);
