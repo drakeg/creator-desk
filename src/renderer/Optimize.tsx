@@ -229,6 +229,10 @@ export function Optimize() {
   async function saveDraft(video: OptimizationResult) {
     const draft = drafts[video.videoId];
     if (!draft) return;
+    if ((conflicts[video.videoId] ?? []).length) {
+      setError("Resolve conflicting fields before saving this draft.");
+      return;
+    }
     try {
       const saved = await window.desktop.saveOptimizationDraft({
         videoId: video.videoId, channelId: video.channelId,
@@ -400,6 +404,7 @@ export function Optimize() {
                 </button>}
                 <div className="youtube-actions">
                   <button type="button" className="button secondary"
+                    disabled={!!conflictingFields.length}
                     onClick={() => void saveDraft(video)}>Save draft locally</button>
                   {savedDrafts[video.videoId] && <button type="button" className="button secondary"
                     onClick={() => void discardSavedDraft(video)}>Remove saved copy</button>}
