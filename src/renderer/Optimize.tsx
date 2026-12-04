@@ -284,6 +284,8 @@ export function Optimize() {
     } catch { setError("Could not save this draft."); }
   }
   async function discardSavedDraft(video: OptimizationResult) {
+    // Removing a saved copy must not immediately create it again.
+    setAutosaveEnabled(current => ({ ...current, [video.videoId]: false }));
     try {
       const removed = await window.desktop.removeOptimizationDraft({
         videoId: video.videoId, channelId: video.channelId,
