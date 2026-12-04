@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { OptimizationResult, OptimizationField, ApprovedMetadataUpdate } from "../shared/optimization";
-import { appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, reconcileOptimizationDraft, selectedMetadata, shouldAutosaveOptimizationDraft } from "../shared/optimization";
+import { afterPendingOptimizationAutosave, appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, reconcileOptimizationDraft, selectedMetadata, shouldAutosaveOptimizationDraft } from "../shared/optimization";
 import { ownedShortsUploads } from "../shared/owned-shorts";
 import type { ChannelHistory, YouTubeState } from "../shared/youtube";
 
@@ -207,11 +207,13 @@ export function Optimize() {
       setDrafts(current => ({ ...current, [video.videoId]: draftOf(response.value) }));
       setSavedSnapshots(current => ({ ...current, [video.videoId]: draftOf(response.value) }));
       // Drain any already-submitted save so it cannot recreate a published draft.
-      await autosaveInFlight.current.get(video.videoId);
       // A published draft is no longer an unfinished local draft.
-      const removed = await window.desktop.removeOptimizationDraft({
-        videoId: video.videoId, channelId: video.channelId,
-      });
+      const removed = await afterPendingOptimizationAutosave(
+        autosaveInFlight.current.get(video.videoId),
+        () => window.desktop.removeOptimizationDraft({
+          videoId: video.videoId, channelId: video.channelId,
+        }),
+      );
       if (removed.ok) setSavedDrafts(current => ({ ...current, [video.videoId]: false }));
       setSelectedFields(current => ({ ...current, [video.videoId]: [] }));
       setConflicts(current => ({ ...current, [video.videoId]: [] }));
@@ -298,10 +300,12 @@ export function Optimize() {
     autosavePaused.current.add(id);
     setAutosaveEnabled(current => ({ ...current, [id]: false }));
     try {
-      await autosaveInFlight.current.get(id);
-      const removed = await window.desktop.removeOptimizationDraft({
-        videoId: video.videoId, channelId: video.channelId,
-      });
+      const removed = await afterPendingOptimizationAutosave(
+        autosaveInFlight.current.get(id),
+        () => window.desktop.removeOptimizationDraft({
+          videoId: video.videoId, channelId: video.channelId,
+        }),
+      );
       if (!removed.ok) { setError(removed.error.message); return; }
       setSavedDrafts(current => ({ ...current, [video.videoId]: false }));
       setSavedSnapshots(current => ({ ...current, [video.videoId]: draftOf(video) }));
