@@ -184,6 +184,22 @@ describe("owner video metadata quality advice", () => {
     await expect(afterPendingOptimizationAutosave(undefined, async () => "removed"))
       .resolves.toBe("removed");
   });
+  it("writes the newer manual draft after a pending older autosave", async () => {
+    let finishOlderSave: (() => void) | undefined;
+    const saved: string[] = [];
+    const olderSave = new Promise<void>(resolve => { finishOlderSave = resolve; });
+    const manualSave = afterPendingOptimizationAutosave(olderSave, async () => {
+      saved.push("newer manual draft");
+      return true;
+    });
+    // The manual write must not execute while an older write is pending.
+    await Promise.resolve();
+    expect(saved).toEqual([]);
+    saved.push("older autosave");
+    finishOlderSave!();
+    await expect(manualSave).resolves.toBe(true);
+    expect(saved).toEqual(["older autosave", "newer manual draft"]);
+  });
   it("autosaves only after explicit opt-in and never with unresolved conflicts", () => {
     const original = draftFromOptimization(record);
     const edited = { ...original, description: "A draft summary" };
