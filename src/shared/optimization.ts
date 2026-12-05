@@ -184,14 +184,14 @@ export function conflictingOptimizationFields(
     latest[field] !== baseline[field] &&
     latest[field] !== current[field]);
 }
-/** Serialize a draft removal behind an already-started autosave.
+/** Serialize any local draft operation behind an already-started autosave.
  * The caller must pause new saves before invoking this helper. */
 export async function afterPendingOptimizationAutosave<T>(
   pending: Promise<void> | undefined,
-  remove: () => Promise<T>,
+  operation: () => Promise<T>,
 ): Promise<T> {
   if (pending) await pending;
-  return remove();
+  return operation();
 }
 
 /** Autosave is explicitly opted in, local-only, and suspended for conflicts.
