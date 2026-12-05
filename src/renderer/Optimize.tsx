@@ -276,22 +276,31 @@ export function Optimize() {
       : `Restored the current YouTube ${field} in your local draft.`);
   }
   async function saveDraft(video: OptimizationResult) {
-    const draft = drafts[video.videoId];
+    const id = video.videoId;
+    const draft = drafts[id];
     if (!draft) return;
-    if ((conflicts[video.videoId] ?? []).length) {
+    if ((conflicts[id] ?? []).length) {
       setError("Resolve conflicting fields before saving this draft.");
       return;
     }
+    // Pause any scheduled autosave and finish the in-flight older snapshot
+    // before storing exactly the draft the creator explicitly chose to save.
+    // Without this order a slower autosave could overwrite the manual save.
+    autosavePaused.current.add(id);
     try {
-      const saved = await window.desktop.saveOptimizationDraft({
-        videoId: video.videoId, channelId: video.channelId,
-        saved: { original: video, draft },
-      });
+      const saved = await afterPendingOptimizationAutosave(
+        autosaveInFlight.current.get(id),
+        () => window.desktop.saveOptimizationDraft({
+          videoId: id, channelId: video.channelId,
+          saved: { original: video, draft },
+        }),
+      );
       if (!saved.ok) { setError(saved.error.message); return; }
-      setSavedDrafts(current => ({ ...current, [video.videoId]: true }));
-      setSavedSnapshots(current => ({ ...current, [video.videoId]: { ...draft } }));
+      setSavedDrafts(current => ({ ...current, [id]: true }));
+      setSavedSnapshots(current => ({ ...current, [id]: { ...draft } }));
       setNotice("Draft saved locally. Publishing still requires separate approval.");
     } catch { setError("Could not save this draft."); }
+    finally { autosavePaused.current.delete(id); }
   }
   async function discardSavedDraft(video: OptimizationResult) {
     // Stop queued autosaves synchronously and drain an already-submitted write
