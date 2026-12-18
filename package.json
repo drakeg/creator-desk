@@ -23,8 +23,8 @@
   "keywords": [],
   "type": "module",
   "devDependencies": {
-    "@electron-forge/cli": "8.0.1",
-    "@electron-forge/maker-zip": "8.0.1",
+    "@electron-forge/cli": "8.1.2",
+    "@electron-forge/maker-zip": "8.1.2",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.0",
     "@types/node": "26.6.12",
