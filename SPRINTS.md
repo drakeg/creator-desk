@@ -18,6 +18,8 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 | P1 | Validate opt-in YouTube editing against explicitly selected own test video | [Approval story #89](https://github.com/drakeg/creator-desk/issues/89) | No bulk updates, unapproved fields unchanged, precise audit, owner acceptance |
 | P1 | Define first creator/SMB pilot and pricing hypotheses | [BACKLOG.md](BACKLOG.md) | Customer interviews/real usage evidence, not fabricated validation |
 
+**Dependency security compatibility (current repair):** Keep the high-severity npm audit gate enforced while adapting Electron Forge/Packager plist imports to patched plist 5 via a bounded, verified bootstrap step. Remove this compatibility shim when supported upstream tooling no longer requires it.
+
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
 ## Completed implementation milestones
