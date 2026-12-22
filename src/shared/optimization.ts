@@ -162,6 +162,17 @@ export function changedOptimizationFields(
       JSON.stringify(video.tags)) fields.push("tags");
   return fields;
 }
+/** Show unfinished local work independently of rule-based YouTube advice.
+ * Saved copies and unresolved conflicts remain discoverable in the feed. */
+export function hasOptimizationDraftWork(
+  video: OptimizationResult,
+  draft: OptimizationDraft | undefined,
+  savedLocally: boolean,
+  conflictingFields: readonly ("title" | "description" | "tags")[],
+): boolean {
+  return savedLocally || conflictingFields.length > 0 ||
+    (draft !== undefined && hasUnstoredOptimizationChanges(draft, draftFromOptimization(video)));
+}
 /** Detect local edits after the last explicit save, including whitespace edits. */
 export function hasUnstoredOptimizationChanges(
   draft: OptimizationDraft,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterPendingOptimizationAutosave, appendSuggestedTag, approvedMetadataUpdate, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, optimizationResult, optimizationRequest, reconcileOptimizationDraft, shouldAutosaveOptimizationDraft } from "../../src/shared/optimization";
+import { afterPendingOptimizationAutosave, appendSuggestedTag, approvedMetadataUpdate, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, hasOptimizationDraftWork, needsMetadataReview, optimizationAdvice, optimizationResult, optimizationRequest, reconcileOptimizationDraft, shouldAutosaveOptimizationDraft } from "../../src/shared/optimization";
 
 const record = optimizationResult.parse({
   videoId: "abcdefghijk", channelId: "UC1234567890123456789012",
@@ -208,6 +208,17 @@ describe("owner video metadata quality advice", () => {
     expect(shouldAutosaveOptimizationDraft(true, edited, original, ["description"])).toBe(false);
     expect(shouldAutosaveOptimizationDraft(true, original, original, [])).toBe(false);
     expect(shouldAutosaveOptimizationDraft(true, edited, edited, [])).toBe(false);
+  });
+  it("finds saved, unsaved and conflicted draft work independently of metadata advice", () => {
+    const baseline = draftFromOptimization(record);
+    expect(hasOptimizationDraftWork(record, baseline, false, [])).toBe(false);
+    expect(hasOptimizationDraftWork(record, undefined, false, [])).toBe(false);
+    expect(hasOptimizationDraftWork(record, baseline, true, [])).toBe(true);
+    expect(hasOptimizationDraftWork(record, baseline, false, ["description"])).toBe(true);
+    expect(hasOptimizationDraftWork(record,
+      { ...baseline, description: "Unfinished summary" }, false, [])).toBe(true);
+    expect(hasOptimizationDraftWork(record,
+      { ...baseline, tags: baseline.tags + " " }, false, [])).toBe(true);
   });
   it("filters only videos with rule-based metadata gaps without guessing performance", () => {
     expect(needsMetadataReview(record)).toBe(true);

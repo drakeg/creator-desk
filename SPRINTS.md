@@ -48,6 +48,7 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 - Serialize explicit manual Save draft after any in-flight older autosave so the creator's chosen draft remains the latest persisted copy (current reliability slice).
 - Add broader app-level cancellation/race tests and persistent preferences if pilot demand supports it (future slice).
 - Validate chapter timestamp components (seconds and hour-format minutes below 60) with read-only warnings and regression fixtures (current feature slice).
+- Add a mutually exclusive local-draft-work filter to find saved drafts, unsaved edits and unresolved conflicts across owned videos without extra API calls (current feature slice).
 - Provide per-video progress states and prioritization, with honest unknown metrics.
 - Verify via fake/owned metadata fixtures and installed Electron tests. No autonomous YouTube writes.
 - Validate first pilot usability before expanding API cost or adding paid inference.
