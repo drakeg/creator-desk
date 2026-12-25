@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterPendingOptimizationAutosave, appendSuggestedTag, approvedMetadataUpdate, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, hasOptimizationDraftWork, needsMetadataReview, optimizationAdvice, optimizationResult, optimizationRequest, reconcileOptimizationDraft, shouldAutosaveOptimizationDraft } from "../../src/shared/optimization";
+import { afterPendingOptimizationAutosave, appendSuggestedTag, approvedMetadataUpdate, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, hasOptimizationDraftWork, needsMetadataReview, optimizationAdvice, optimizationResult, prioritizeOptimizationVideos, optimizationRequest, reconcileOptimizationDraft, shouldAutosaveOptimizationDraft } from "../../src/shared/optimization";
 
 const record = optimizationResult.parse({
   videoId: "abcdefghijk", channelId: "UC1234567890123456789012",
@@ -219,6 +219,33 @@ describe("owner video metadata quality advice", () => {
       { ...baseline, description: "Unfinished summary" }, false, [])).toBe(true);
     expect(hasOptimizationDraftWork(record,
       { ...baseline, tags: baseline.tags + " " }, false, [])).toBe(true);
+  });
+  it("prioritizes conflicts and local work without inventing video scores", () => {
+    const other = (id: string, description = "") => ({
+      ...record, videoId: id, description, tags: ["unique", "keywords"],
+      title: "Practical RV Maintenance and Long-Term Ownership Guide",
+    });
+    const complete = "Practical RV Maintenance and Long-Term Ownership Guide: Detailed notes on actual repair steps, tools used, precautions, and real verified results.";
+    const ready = other("qqqqqqqqqqq", complete);
+    const gap = other("rrrrrrrrrrr");
+    const saved = other("sssssssssss", complete);
+    const edited = other("ttttttttttt", complete);
+    const conflict = other("uuuuuuuuuuu", complete);
+    const secondConflict = other("vvvvvvvvvvv", complete);
+    const list = [ready, gap, saved, edited, conflict, secondConflict];
+    const ordered = prioritizeOptimizationVideos(list, {
+      [edited.videoId]: { ...draftFromOptimization(edited), title: "A draft revision" },
+    }, { [saved.videoId]: true }, {
+      [conflict.videoId]: ["description"],
+      [secondConflict.videoId]: ["tags"],
+    });
+    expect(ordered.map(video => video.videoId)).toEqual([
+      conflict.videoId, secondConflict.videoId, edited.videoId,
+      saved.videoId, gap.videoId, ready.videoId,
+    ]);
+    expect(list[0]).toBe(ready); // sorting must not mutate the caller
+    expect(prioritizeOptimizationVideos([ready, saved], {}, {}, {})
+      .map(video => video.videoId)).toEqual([ready.videoId, saved.videoId]);
   });
   it("filters only videos with rule-based metadata gaps without guessing performance", () => {
     expect(needsMetadataReview(record)).toBe(true);

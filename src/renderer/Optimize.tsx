@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { OptimizationResult, OptimizationField, ApprovedMetadataUpdate } from "../shared/optimization";
-import { afterPendingOptimizationAutosave, appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, hasOptimizationDraftWork, needsMetadataReview, optimizationAdvice, reconcileOptimizationDraft, selectedMetadata, shouldAutosaveOptimizationDraft } from "../shared/optimization";
+import { afterPendingOptimizationAutosave, appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, hasOptimizationDraftWork, needsMetadataReview, optimizationAdvice, prioritizeOptimizationVideos, reconcileOptimizationDraft, selectedMetadata, shouldAutosaveOptimizationDraft } from "../shared/optimization";
 import { ownedShortsUploads } from "../shared/owned-shorts";
 import type { ChannelHistory, YouTubeState } from "../shared/youtube";
 
@@ -23,6 +23,7 @@ export function Optimize() {
   const [count, setCount] = useState(0);
   const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
   const [onlyDraftWork, setOnlyDraftWork] = useState(false);
+  const [priorityFirst, setPriorityFirst] = useState(false);
   const [savedDrafts, setSavedDrafts] = useState<Record<string, boolean>>({});
   const [savedSnapshots, setSavedSnapshots] = useState<Record<string, Draft>>({});
   const [conflicts, setConflicts] = useState<Record<string, OptimizationField[]>>({});
@@ -328,8 +329,11 @@ export function Optimize() {
     video, drafts[video.videoId], !!savedDrafts[video.videoId], conflicts[video.videoId] ?? [],
   );
   const draftWorkCount = videos.filter(hasDraftWork).length;
-  const visibleVideos = onlyDraftWork ? videos.filter(hasDraftWork)
+  const filteredVideos = onlyDraftWork ? videos.filter(hasDraftWork)
     : onlyNeedsReview ? videos.filter(needsMetadataReview) : videos;
+  const visibleVideos = priorityFirst
+    ? prioritizeOptimizationVideos(filteredVideos, drafts, savedDrafts, conflicts)
+    : filteredVideos;
   return <section className="research-content" aria-label="Video optimization recommendations">
     <div className="studio-intro">
       <h2>Recommendations for your channel</h2>
@@ -372,7 +376,12 @@ export function Optimize() {
           }} />
         Show videos with local draft work ({draftWorkCount} of {videos.length} checked)
       </label>
-      <p className="field-note">The two filters are mutually exclusive. Draft work includes saved copies, unsaved edits and unresolved conflicts; metadata checks do not imply a performance or ranking score. Filtering never approves or publishes edits.</p>
+      <label className="field-note">
+        <input type="checkbox" checked={priorityFirst}
+          onChange={e => setPriorityFirst(e.target.checked)} />
+        Put actions first: conflicts, unsaved edits, saved drafts, metadata gaps
+      </label>
+      <p className="field-note">The two filters are mutually exclusive. Action priority only sorts loaded videos and is not a reach or performance score. Filters and sorting do not make API requests or approve or publish edits.</p>
     </section>}
     {!loading && onlyNeedsReview && visibleVideos.length === 0 && count > 0 &&
       <p role="status">No loaded videos currently have basic metadata gaps. Show all videos to review everything.</p>}
