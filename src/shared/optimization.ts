@@ -162,6 +162,42 @@ export function changedOptimizationFields(
       JSON.stringify(video.tags)) fields.push("tags");
   return fields;
 }
+/** Order only already-loaded owner videos by actionable local work.
+ * Conflict resolution precedes unfinished edits, then locally saved copies,
+ * then basic metadata gaps. This is a workflow queue, not a reach ranking. */
+export function prioritizeOptimizationVideos(
+  videos: readonly OptimizationResult[],
+  drafts: Readonly<Record<string, OptimizationDraft>>,
+  saved: Readonly<Record<string, boolean>>,
+  conflicts: Readonly<Record<string, readonly ("title" | "description" | "tags")[]>>,
+): OptimizationResult[] {
+  const priority = (video: OptimizationResult): number => {
+    const id = video.videoId;
+    if ((conflicts[id]?.length ?? 0) > 0) return 0;
+    if (drafts[id] && hasUnstoredOptimizationChanges(drafts[id], draftFromOptimization(video)))
+      return 1;
+    if (saved[id]) return 2;
+    if (needsMetadataReview(video)) return 3;
+    return 4;
+  };
+  // Break ties by the original input order to avoid reranking by guessed
+  // audience performance or local clocks.
+  return videos.map((video, index) => ({ video, index, rank: priority(video) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(item => item.video);
+}
+
+/** Show unfinished local work independently of rule-based YouTube advice.
+ * Saved copies and unresolved conflicts remain discoverable in the feed. */
+export function hasOptimizationDraftWork(
+  video: OptimizationResult,
+  draft: OptimizationDraft | undefined,
+  savedLocally: boolean,
+  conflictingFields: readonly ("title" | "description" | "tags")[],
+): boolean {
+  return savedLocally || conflictingFields.length > 0 ||
+    (draft !== undefined && hasUnstoredOptimizationChanges(draft, draftFromOptimization(video)));
+}
 /** Detect local edits after the last explicit save, including whitespace edits. */
 export function hasUnstoredOptimizationChanges(
   draft: OptimizationDraft,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { OptimizationResult, OptimizationField, ApprovedMetadataUpdate } from "../shared/optimization";
-import { afterPendingOptimizationAutosave, appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, needsMetadataReview, optimizationAdvice, reconcileOptimizationDraft, selectedMetadata, shouldAutosaveOptimizationDraft } from "../shared/optimization";
+import { afterPendingOptimizationAutosave, appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, hasOptimizationDraftWork, needsMetadataReview, optimizationAdvice, prioritizeOptimizationVideos, reconcileOptimizationDraft, selectedMetadata, shouldAutosaveOptimizationDraft } from "../shared/optimization";
 import { ownedShortsUploads } from "../shared/owned-shorts";
 import type { ChannelHistory, YouTubeState } from "../shared/youtube";
 
@@ -22,6 +22,8 @@ export function Optimize() {
   const [applying, setApplying] = useState("");
   const [count, setCount] = useState(0);
   const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
+  const [onlyDraftWork, setOnlyDraftWork] = useState(false);
+  const [priorityFirst, setPriorityFirst] = useState(false);
   const [savedDrafts, setSavedDrafts] = useState<Record<string, boolean>>({});
   const [savedSnapshots, setSavedSnapshots] = useState<Record<string, Draft>>({});
   const [conflicts, setConflicts] = useState<Record<string, OptimizationField[]>>({});
@@ -323,7 +325,15 @@ export function Optimize() {
     finally { autosavePaused.current.delete(id); }
   }
   const reviewCount = videos.filter(needsMetadataReview).length;
-  const visibleVideos = onlyNeedsReview ? videos.filter(needsMetadataReview) : videos;
+  const hasDraftWork = (video: OptimizationResult) => hasOptimizationDraftWork(
+    video, drafts[video.videoId], !!savedDrafts[video.videoId], conflicts[video.videoId] ?? [],
+  );
+  const draftWorkCount = videos.filter(hasDraftWork).length;
+  const filteredVideos = onlyDraftWork ? videos.filter(hasDraftWork)
+    : onlyNeedsReview ? videos.filter(needsMetadataReview) : videos;
+  const visibleVideos = priorityFirst
+    ? prioritizeOptimizationVideos(filteredVideos, drafts, savedDrafts, conflicts)
+    : filteredVideos;
   return <section className="research-content" aria-label="Video optimization recommendations">
     <div className="studio-intro">
       <h2>Recommendations for your channel</h2>
@@ -352,13 +362,31 @@ export function Optimize() {
     {!!videos.length && <section aria-label="Filter optimization recommendations">
       <label className="field-note">
         <input type="checkbox" checked={onlyNeedsReview}
-          onChange={e => setOnlyNeedsReview(e.target.checked)} />
+          onChange={e => {
+            setOnlyNeedsReview(e.target.checked);
+            if (e.target.checked) setOnlyDraftWork(false);
+          }} />
         Show only videos needing review ({reviewCount} of {videos.length} checked)
       </label>
-      <p className="field-note">Based only on basic metadata checks, not a performance or ranking score. Filtering does not change drafts or approve edits.</p>
+      <label className="field-note">
+        <input type="checkbox" checked={onlyDraftWork}
+          onChange={e => {
+            setOnlyDraftWork(e.target.checked);
+            if (e.target.checked) setOnlyNeedsReview(false);
+          }} />
+        Show videos with local draft work ({draftWorkCount} of {videos.length} checked)
+      </label>
+      <label className="field-note">
+        <input type="checkbox" checked={priorityFirst}
+          onChange={e => setPriorityFirst(e.target.checked)} />
+        Put actions first: conflicts, unsaved edits, saved drafts, metadata gaps
+      </label>
+      <p className="field-note">The two filters are mutually exclusive. Action priority only sorts loaded videos and is not a reach or performance score. Filters and sorting do not make API requests or approve or publish edits.</p>
     </section>}
     {!loading && onlyNeedsReview && visibleVideos.length === 0 && count > 0 &&
       <p role="status">No loaded videos currently have basic metadata gaps. Show all videos to review everything.</p>}
+    {!loading && onlyDraftWork && visibleVideos.length === 0 && count > 0 &&
+      <p role="status">No loaded videos have saved copies, unsaved edits or unresolved conflicts. Show all videos to begin editing.</p>}
     <div className="optimize-feed">
       {visibleVideos.map(video => {
         const advice = optimizationAdvice(video);
