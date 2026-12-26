@@ -1,3 +1,23 @@
+Creator Desk 0.16.0 — Saved drafts and creator workflow refinements
+
+Release candidate. Publication requires green native CI on macOS ARM64 and Intel, Windows, and Linux. Do not describe this as published until matching installers and checksum manifest appear in GitHub Releases.
+
+Changes since 0.15.1:
+- Save workspace-scoped editable optimization drafts across restarts; remove saved copies without losing active edits.
+- Optional session-only per-video local autosave, with race protection for manual saves, deletion and cleanup after approved metadata updates.
+- Field-by-field conflict resolution when refreshed YouTube metadata differs from saved local drafts.
+- Filter uploaded videos by basic metadata gaps or unfinished local draft work. Optionally prioritize conflicts, unsaved edits and saved copies without inventing reach scores.
+- Faster local comment review, including context copying, search and sorting; no automatic YouTube replies.
+- Improved Google permission and API error guidance, while continuing exact per-video, per-field approval before any metadata changes.
+- Continued dependency, platform packaging, CI and security maintenance, including the high-severity npm audit gate and patched plist compatibility. No paid services introduced.
+
+Test limitations:
+- A live Google account and real-video approved metadata edits require explicit owner acceptance; do not treat synthetic CI fixtures as live approval.
+- Optimize loads up to eight owned, synced uploads; no guaranteed rank or keyword-volume estimates.
+- macOS installers are ad hoc signed and not notarized; Windows builds are unsigned. Preserve workspace backups and a known-good installer when testing upgrades.
+- White-label installer identity, complete comment history pagination, advanced Shorts workflows and validated customer demand remain planned.
+
+---
 Creator Desk 0.15.1 — Selective approval and improved optimization drafts
 
 Patch release for individually approved YouTube metadata updates:
