@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { OptimizationResult, OptimizationField, ApprovedMetadataUpdate } from "../shared/optimization";
 import { afterPendingOptimizationAutosave, appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, hasOptimizationDraftWork, needsMetadataReview, optimizationAdvice, prioritizeOptimizationVideos, reconcileOptimizationDraft, selectedMetadata, shouldAutosaveOptimizationDraft } from "../shared/optimization";
+import { beginOptimizationOperation } from "../shared/optimization-operation";
+import type { DraftOperation } from "../shared/optimization-operation";
 import { ownedShortsUploads } from "../shared/owned-shorts";
 import type { ChannelHistory, YouTubeState } from "../shared/youtube";
 
@@ -32,17 +34,16 @@ export function Optimize() {
   const autosavePaused = useRef(new Set<string>());
   // A synchronous per-video lock prevents two manual operations (or a publish)
   // from racing even before React has rendered a disabled button.
-  const draftOperationBusy = useRef(new Set<string>());
-  const [draftOperations, setDraftOperations] = useState<Record<string, boolean>>({});
-  function beginDraftOperation(id: string): boolean {
-    if (draftOperationBusy.current.has(id)) return false;
-    draftOperationBusy.current.add(id);
-    setDraftOperations(current => ({ ...current, [id]: true }));
+  const draftOperationBusy = useRef(new Map<string, DraftOperation>());
+  const [draftOperations, setDraftOperations] = useState<Record<string, DraftOperation | undefined>>({});
+  function beginDraftOperation(id: string, operation: DraftOperation): boolean {
+    if (!beginOptimizationOperation(draftOperationBusy.current, id, operation)) return false;
+    setDraftOperations(current => ({ ...current, [id]: operation }));
     return true;
   }
   function finishDraftOperation(id: string) {
     draftOperationBusy.current.delete(id);
-    setDraftOperations(current => ({ ...current, [id]: false }));
+    setDraftOperations(current => ({ ...current, [id]: undefined }));
   }
 
   useEffect(() => {
@@ -213,7 +214,7 @@ export function Optimize() {
   async function apply(video: OptimizationResult) {
     const approval = pendingApproval;
     if (!approval || approval.original.videoId !== video.videoId || !editor?.editingConnected) return;
-    if (!beginDraftOperation(video.videoId)) {
+    if (!beginDraftOperation(video.videoId, "publish")) {
       setError("A local draft operation is already in progress for this video.");
       return;
     }
@@ -304,7 +305,7 @@ export function Optimize() {
       setError("Resolve conflicting fields before saving this draft.");
       return;
     }
-    if (applying || !beginDraftOperation(id)) {
+    if (applying || !beginDraftOperation(id, "save")) {
       setError("Another draft operation is in progress for this video.");
       return;
     }
@@ -331,7 +332,7 @@ export function Optimize() {
     // Stop queued autosaves synchronously and drain an already-submitted write
     // before deleting; otherwise a slower save could resurrect the removed copy.
     const id = video.videoId;
-    if (applying || !beginDraftOperation(id)) {
+    if (applying || !beginDraftOperation(id, "remove")) {
       setError("Another draft operation is in progress for this video.");
       return;
     }
@@ -536,10 +537,10 @@ export function Optimize() {
                 <div className="youtube-actions">
                   <button type="button" className="button secondary"
                     disabled={!!conflictingFields.length || !!applying || !!draftOperations[video.videoId]}
-                    onClick={() => void saveDraft(video)}>{draftOperations[video.videoId] ? "Saving draft…" : "Save draft locally"}</button>
+                    onClick={() => void saveDraft(video)}>{draftOperations[video.videoId] === "save" ? "Saving draft…" : "Save draft locally"}</button>
                   {savedDrafts[video.videoId] && <button type="button" className="button secondary"
                     disabled={!!applying || !!draftOperations[video.videoId]}
-                    onClick={() => void discardSavedDraft(video)}>Remove saved copy</button>}
+                    onClick={() => void discardSavedDraft(video)}>{draftOperations[video.videoId] === "remove" ? "Removing saved copy…" : "Remove saved copy"}</button>}
                 </div>
                 <button type="button" className="button secondary" onClick={() => {
                   void navigator.clipboard.writeText(
@@ -566,7 +567,7 @@ export function Optimize() {
                     </label>)}
                 </fieldset>
                 <button type="button" className="button primary"
-                  disabled={!editor?.editingConnected || !!applying || !hasSelectedChanges ||
+                  disabled={!editor?.editingConnected || !!applying || !!draftOperations[video.videoId] || !hasSelectedChanges ||
                     !!conflictingFields.length}
                   onClick={() => review(video)}>Review selected changes</button>
                 {!editor?.editingConnected && <p className="field-note">Enable editing permission above to apply approved changes. Drafts can still be copied without it.</p>}
@@ -590,7 +591,7 @@ export function Optimize() {
                   <div className="youtube-actions">
                     <button className="button secondary" disabled={!!applying}
                       onClick={() => setPendingApproval(null)}>Cancel</button>
-                    <button className="button primary" disabled={!!applying}
+                    <button className="button primary" disabled={!!applying || !!draftOperations[video.videoId]}
                       onClick={() => void apply(video)}>
                       {applying ? "Verifying YouTube changes…" : "Confirm and update this YouTube video"}
                     </button>
