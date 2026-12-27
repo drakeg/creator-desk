@@ -54,6 +54,7 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 - Drain in-flight autosaves before removing drafts or cleaning up successfully published video drafts; prevent queued saves during removal (current CI repair slice).
 - Serialize explicit manual Save draft after any in-flight older autosave so the creator's chosen draft remains the latest persisted copy (current reliability slice).
 - Prevent overlapping per-video Save/Remove/Publish operations with immediate lock and disabled draft action controls; review app-level race tests and manual installed-app behavior before the next release (current reliability slice).
+- Add direct regression coverage of the synchronous operation guard, prevent duplicate publishes across videos before a render, and disable review/confirm during pending local draft operations (current reliability slice).
 - Add broader app-level cancellation/race tests and persistent preferences if pilot demand supports it (future slice).
 - Validate chapter timestamp components (seconds and hour-format minutes below 60) with read-only warnings and regression fixtures (current feature slice).
 - Add a mutually exclusive local-draft-work filter to find saved drafts, unsaved edits and unresolved conflicts across owned videos without extra API calls (current feature slice).
