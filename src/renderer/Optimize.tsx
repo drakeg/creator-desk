@@ -30,6 +30,20 @@ export function Optimize() {
   const [autosaveEnabled, setAutosaveEnabled] = useState<Record<string, boolean>>({});
   const autosaveInFlight = useRef(new Map<string, Promise<void>>());
   const autosavePaused = useRef(new Set<string>());
+  // A synchronous per-video lock prevents two manual operations (or a publish)
+  // from racing even before React has rendered a disabled button.
+  const draftOperationBusy = useRef(new Set<string>());
+  const [draftOperations, setDraftOperations] = useState<Record<string, boolean>>({});
+  function beginDraftOperation(id: string): boolean {
+    if (draftOperationBusy.current.has(id)) return false;
+    draftOperationBusy.current.add(id);
+    setDraftOperations(current => ({ ...current, [id]: true }));
+    return true;
+  }
+  function finishDraftOperation(id: string) {
+    draftOperationBusy.current.delete(id);
+    setDraftOperations(current => ({ ...current, [id]: false }));
+  }
 
   useEffect(() => {
     let active = true;
@@ -199,6 +213,10 @@ export function Optimize() {
   async function apply(video: OptimizationResult) {
     const approval = pendingApproval;
     if (!approval || approval.original.videoId !== video.videoId || !editor?.editingConnected) return;
+    if (!beginDraftOperation(video.videoId)) {
+      setError("A local draft operation is already in progress for this video.");
+      return;
+    }
     // Pause pending local autosaves before invoking an approved YouTube update.
     autosavePaused.current.add(video.videoId);
     setApplying(video.videoId); setError(""); setNotice("");
@@ -224,6 +242,7 @@ export function Optimize() {
       setError("Update result is uncertain. Check the video on YouTube before retrying.");
     } finally {
       autosavePaused.current.delete(video.videoId);
+      finishDraftOperation(video.videoId);
       setPendingApproval(null); setApplying("");
     }
   }
@@ -285,6 +304,10 @@ export function Optimize() {
       setError("Resolve conflicting fields before saving this draft.");
       return;
     }
+    if (applying || !beginDraftOperation(id)) {
+      setError("Another draft operation is in progress for this video.");
+      return;
+    }
     // Pause any scheduled autosave and finish the in-flight older snapshot
     // before storing exactly the draft the creator explicitly chose to save.
     // Without this order a slower autosave could overwrite the manual save.
@@ -302,12 +325,16 @@ export function Optimize() {
       setSavedSnapshots(current => ({ ...current, [id]: { ...draft } }));
       setNotice("Draft saved locally. Publishing still requires separate approval.");
     } catch { setError("Could not save this draft."); }
-    finally { autosavePaused.current.delete(id); }
+    finally { autosavePaused.current.delete(id); finishDraftOperation(id); }
   }
   async function discardSavedDraft(video: OptimizationResult) {
     // Stop queued autosaves synchronously and drain an already-submitted write
     // before deleting; otherwise a slower save could resurrect the removed copy.
     const id = video.videoId;
+    if (applying || !beginDraftOperation(id)) {
+      setError("Another draft operation is in progress for this video.");
+      return;
+    }
     autosavePaused.current.add(id);
     setAutosaveEnabled(current => ({ ...current, [id]: false }));
     try {
@@ -322,7 +349,7 @@ export function Optimize() {
       setSavedSnapshots(current => ({ ...current, [video.videoId]: draftOf(video) }));
       setNotice("Saved copy removed. Your current unsaved edits remain visible.");
     } catch { setError("Could not remove saved draft."); }
-    finally { autosavePaused.current.delete(id); }
+    finally { autosavePaused.current.delete(id); finishDraftOperation(id); }
   }
   const reviewCount = videos.filter(needsMetadataReview).length;
   const hasDraftWork = (video: OptimizationResult) => hasOptimizationDraftWork(
@@ -508,9 +535,10 @@ export function Optimize() {
                   It never approves or publishes video changes.</p>
                 <div className="youtube-actions">
                   <button type="button" className="button secondary"
-                    disabled={!!conflictingFields.length}
-                    onClick={() => void saveDraft(video)}>Save draft locally</button>
+                    disabled={!!conflictingFields.length || !!applying || !!draftOperations[video.videoId]}
+                    onClick={() => void saveDraft(video)}>{draftOperations[video.videoId] ? "Saving draft…" : "Save draft locally"}</button>
                   {savedDrafts[video.videoId] && <button type="button" className="button secondary"
+                    disabled={!!applying || !!draftOperations[video.videoId]}
                     onClick={() => void discardSavedDraft(video)}>Remove saved copy</button>}
                 </div>
                 <button type="button" className="button secondary" onClick={() => {
