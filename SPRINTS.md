@@ -22,12 +22,12 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
-## Release checkpoint — v0.16.0 candidate
+## Release checkpoint — v0.16.1 candidate
 
-- **Scope:** Creator-facing saved drafts, opt-in autosave, conflict resolution, local draft-work filters and action-first review, alongside comment triage and security improvements.
+- **Scope:** Patch release incorporating merged [#171](https://github.com/drakeg/creator-desk/pull/171) and [#172](https://github.com/drakeg/creator-desk/pull/172): synchronous draft-operation exclusion and regression coverage. The previously published [v0.16.0](https://github.com/drakeg/creator-desk/releases/tag/v0.16.0) predates those fixes.
 - **Acceptance:** All four platform CI build/install/E2E tests, badge validation, high-severity npm audit, signed/unsigned artifact disclosures, SHA256 manifest and exact release tag verified before publishing as complete.
 - **Open verification:** Google account access and first explicitly approved real-video metadata edit remain unverified; preserve full per-field consent.
-- **Distribution:** Use successful 14-day GitHub Actions preview artifacts until a matching v0.16.0 release has genuinely been published. Do not confuse preview success with published installers.
+- **Distribution:** Use successful 14-day GitHub Actions preview artifacts until a matching v0.16.1 release has genuinely been published. Do not confuse preview success with published installers.
 
 ## Completed implementation milestones
 
