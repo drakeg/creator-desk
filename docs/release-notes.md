@@ -1,6 +1,17 @@
+Creator Desk 0.16.1 — Draft operation reliability
+
+Patch checkpoint; publication is gated on the four native build/install/test jobs and verified release downloads.
+
+- Prevent overlapping Save, Remove and Publish operations for the same video.
+- Prevent concurrent publishes across videos even before the interface updates; correctly show pending Save/Remove operations and disable review/confirm while the selected video is busy.
+- Add regression tests for same-video contention, cross-video local operation independence, global publish exclusion and retry after failure.
+- Preserve workspace data and exact per-video/per-field approval. No new permissions, dependencies or paid services.
+- Live Google-account acceptance remains unverified. Preserve a workspace backup before upgrading. macOS packages are ad hoc signed and not notarized; Windows builds are unsigned.
+
+---
 Creator Desk 0.16.0 — Saved drafts and creator workflow refinements
 
-Release candidate. Publication requires green native CI on macOS ARM64 and Intel, Windows, and Linux. Do not describe this as published until matching installers and checksum manifest appear in GitHub Releases.
+Published December 26, 2026: https://github.com/drakeg/creator-desk/releases/tag/v0.16.0. This checkpoint predates the draft-operation fixes in PRs #171 and #172.
 
 Changes since 0.15.1:
 - Save workspace-scoped editable optimization drafts across restarts; remove saved copies without losing active edits.
