@@ -27,6 +27,7 @@ import { retentionQuery, type RetentionQuery } from "../../shared/retention";
 import { ingestReachReports } from "./reach-ingest";
 import { readReachOverview, reachSetupKey } from "./reach-overview";
 import { Reporting } from "./reporting";
+import type { PublicReader } from "./competitors";
 import { History, historicalDaily } from "./history";
 import { Reports } from "../imports/reports";
 import { dailyReport, uploadReport } from "./report-data";
@@ -412,6 +413,27 @@ export class YouTube {
       periodStart: data!.rows[0]!.date,
       periodEnd: data!.rows.at(-1)!.date,
     });
+  }
+  /** Public metadata reads using the connected account's existing read-only access. */
+  async publicReader(): Promise<PublicReader> {
+    const id = this.workspace();
+    const { connected, snapshot } = this.state();
+    if (!connected || !snapshot)
+      throw new CoreError("INVALID_INPUT", "Connect and sync your own YouTube channel before checking other channels.");
+    const token = await this.access(id);
+    const assertCurrent = () => {
+      if (this.workspace() !== id || !this.state().connected || this.state().snapshot?.id !== snapshot.id)
+        throw new CoreError("CANCELLED", "The selected channel changed. Results discarded.");
+    };
+    assertCurrent();
+    return {
+      ownChannelId: snapshot.id,
+      assertCurrent,
+      get: (resource, params) => googleJSON(
+        `https://www.googleapis.com/youtube/v3/${resource}?${new URLSearchParams(params)}`,
+        { headers: { Authorization: `Bearer ${token}` } }, this.transport,
+      ),
+    };
   }
   /** A deliberate, user-triggered vidIQ-style discovery search, not background polling.
    * A conservative daily allowance protects the shared YouTube API quota.

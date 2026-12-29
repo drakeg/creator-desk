@@ -66,6 +66,14 @@ export interface DesktopCore {
   useAppGoogleClient(): Promise<Result<YouTubeState>>;
   openResearchVideo(input: { videoId: string }): Promise<Result<null>>;
   researchVideos(input: import("./research").ResearchInput): Promise<Result<import("./research").ResearchResults>>;
+  listIdeas(): Promise<Result<import("./ideas").IdeaRecord[]>>;
+  saveIdea(input: import("./ideas").SaveIdeaInput): Promise<Result<import("./ideas").IdeaRecord[]>>;
+  removeIdea(input: { id: string }): Promise<Result<import("./ideas").IdeaRecord[]>>;
+  listCompetitors(): Promise<Result<import("./competitors").CompetitorList>>;
+  addCompetitor(input: { channel: string }): Promise<Result<import("./competitors").CompetitorList>>;
+  refreshCompetitor(input: { channelId: string }): Promise<Result<import("./competitors").CompetitorList>>;
+  removeCompetitor(input: { channelId: string }): Promise<Result<import("./competitors").CompetitorList>>;
+  openCompetitorChannel(input: { channelId: string }): Promise<Result<null>>;
   openYouTubeStudio(): Promise<Result<null>>;
   enableYouTubeEditing(): Promise<Result<YouTubeState>>;
   applyApprovedMetadata(input: import("./optimization").ApprovedMetadataUpdate): Promise<Result<import("./optimization").OptimizationResult>>;

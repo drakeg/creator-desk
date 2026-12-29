@@ -26,6 +26,10 @@ import { reachQuery } from "../shared/reach";
 import { retentionQuery } from "../shared/retention";
 import { saveChange, changeId, officialYouTubeSource } from "../shared/youtube-changes";
 import { YouTubeChanges } from "./youtube/change-tracker";
+import { Competitors } from "./youtube/competitors";
+import { Ideas } from "./storage/ideas";
+import { saveIdeaInput, ideaIdInput } from "../shared/ideas";
+import { addCompetitorInput, competitorIdInput } from "../shared/competitors";
 import { dailySyncInput } from "../shared/youtube";
 import { researchInput } from "../shared/research";
 import { optimizationRequest, approvedMetadataUpdate, savedOptimizationDraftRequest, saveOptimizationDraftRequest } from "../shared/optimization";
@@ -170,6 +174,19 @@ function configureIPC() {
       await shell.openExternal(`https://www.youtube.com/watch?v=${videoId}`);
       return null;
     });
+  handle("listIdeas", z.undefined(), () => new Ideas(store).list());
+  handle("saveIdea", saveIdeaInput, (input) => new Ideas(store).save(saveIdeaInput.parse(input)));
+  handle("removeIdea", ideaIdInput, (input) => new Ideas(store).remove(ideaIdInput.parse(input)));
+  const competitors = () => new Competitors(store, () => youtube.publicReader());
+  handle("listCompetitors", z.undefined(), () => competitors().list());
+  handle("addCompetitor", addCompetitorInput, (input) => competitors().add(input));
+  handle("refreshCompetitor", competitorIdInput, (input) => competitors().refresh(input));
+  handle("removeCompetitor", competitorIdInput, (input) => competitors().remove(input));
+  handle("openCompetitorChannel", competitorIdInput, async (input) => {
+    const { channelId } = competitorIdInput.parse(input);
+    await shell.openExternal(`https://www.youtube.com/channel/${channelId}`);
+    return null;
+  });
   handle("researchVideos", researchInput, (input) => youtube.research(input));
   // Fixed destination only; never accept a renderer-supplied external URL.
   handle("openYouTubeStudio", z.undefined(), async () => {
@@ -454,9 +471,9 @@ else {
                 label: "About this preview",
                 click: () => {
                   void dialog.showMessageBox({
-                    message: "Creator Desk — imported channel analytics",
+                    message: `${brandName} ${app.getVersion()}`,
                     detail:
-                      "Import analytics, connect read-only YouTube data, create Shorts with optional user-selected AI, and back up your database. Research, Competitors and Projects are planned.",
+                      "Review channel analytics, research topics, watch other public channels, plan video ideas, improve your own uploads, triage comments and create Shorts. Your work stays in a local database you can back up.",
                   });
                 },
               },

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ResearchResults } from "../shared/research";
+import { useIdeaCapture } from "./IdeaEditor";
 
 /** Live public video metadata for idea research; never a source picker for Shorts. */
 export function Research() {
@@ -7,6 +8,8 @@ export function Research() {
   const [results, setResults] = useState<ResearchResults | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [watched, setWatched] = useState("");
+  const capture = useIdeaCapture();
   async function search() {
     setBusy(true); setError(""); setResults(null);
     try {
@@ -25,6 +28,18 @@ export function Research() {
       if (!result.ok) setError(result.error.message);
     } catch {
       setError("The original video link could not open.");
+    }
+  }
+  async function watch(channelId: string, title: string) {
+    setBusy(true); setError(""); setWatched("");
+    try {
+      const result = await window.desktop.addCompetitor({ channel: channelId });
+      if (result.ok) setWatched(`${title} added to Competitors.`);
+      else setError(result.error.message);
+    } catch {
+      setError("That channel could not be added. Try again.");
+    } finally {
+      setBusy(false);
     }
   }
   return (
@@ -52,6 +67,8 @@ export function Research() {
         available from this API. Public video results are for research, not Shorts creation.
       </p>
       {error && <p className="alert" role="alert">{error}</p>}
+      {watched && <p role="status">{watched}</p>}
+      {capture.editor}
       {results && <div role="status">
         <p>Showing {results.videos.length} YouTube results for <strong>{results.query}</strong>.
           Checked {new Date(results.fetchedAt).toLocaleString()}.
@@ -68,8 +85,17 @@ export function Research() {
               {video.views === null ? "Unavailable" : video.views.toLocaleString()}</p>
             <p className="field-note">Source: youtube.com/watch?v={video.id}.
               Counts are cumulative snapshots, not views per hour or a prediction of success.</p>
-            <button type="button" className="button secondary"
-              onClick={() => void open(video.id)}>Open research source on YouTube</button>
+            <div className="change-toolbar">
+              {capture.button({
+                videoId: video.id, title: video.title, channelTitle: video.channelTitle,
+                publishedAt: video.publishedAt, checkedAt: results.fetchedAt,
+              })}
+              <button type="button" className="button secondary" disabled={busy}
+                aria-label={`Watch channel ${video.channelTitle}`}
+                onClick={() => void watch(video.channelId, video.channelTitle)}>Watch channel</button>
+              <button type="button" className="text-button"
+                onClick={() => void open(video.id)}>Open research source on YouTube</button>
+            </div>
           </article>
         ))}
       </div>

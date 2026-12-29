@@ -18,7 +18,9 @@ import { Research } from "./Research";
 import { Optimize } from "./Optimize";
 import { CommentsInbox } from "./CommentsInbox";
 import { Dashboard } from "./Dashboard";
-import { Overview, type Destination } from "./Overview";
+import { Competitors } from "./Competitors";
+import { Projects } from "./Projects";
+import type { Destination } from "./navigation";
 export default function App() {
   const [state, setState] = useState<CoreState | null>(null);
   const [page, setPage] = useState<Destination>("Dashboard");
@@ -204,7 +206,7 @@ export default function App() {
               <p className="welcome-copy">
                 A local home for your channel, research, and ideas.
                 <br />
-                Add your first channel. Everything stays on your Mac.
+                Add your first channel. Everything stays on this computer.
               </p>
               <form
                 className="welcome-form"
@@ -263,13 +265,15 @@ export default function App() {
             <Research key={selected?.id} />
           ) : page === "Studio" ? (
             <ShortsStudio key={selected?.id} />
-          ) : page === "Dashboard" ? (
+          ) : page === "Competitors" ? (
+            <Competitors key={selected?.id} />
+          ) : page === "Projects" ? (
+            <Projects key={selected?.id} />
+          ) : (
             <Dashboard
               key={selected?.id}
               openSettings={() => navigate("Settings")}
             />
-          ) : (
-            <Overview page={page} openDashboard={() => navigate("Dashboard")} />
           )}
         </main>
         <footer className="main-footer">

@@ -318,7 +318,7 @@ export function ReportLibrary() {
             <div className="welcome-symbol">
               <BarChart3 size={42} strokeWidth={1.3} />
             </div>
-            <p className="eyebrow">YOUR DATA, ON YOUR MAC</p>
+            <p className="eyebrow">YOUR DATA, ON THIS COMPUTER</p>
             <h2>Bring your channel into focus.</h2>
             <p>
               Import a YouTube Studio export to explore your videos,

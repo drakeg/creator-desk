@@ -188,6 +188,47 @@ test("renderer is sandboxed with a narrow API and rejects invalid input", async 
   expect(csp).toContain("connect-src 'none'");
 });
 
+test("project ideas work offline and survive restart in a compact dark window", async () => {
+  await create("Ideas channel");
+  await page.getByRole("button", { name: "Projects", exact: true }).click();
+  const projects = page.getByRole("region", { name: "Video idea projects" });
+  await expect(projects.getByText(/No ideas yet/)).toBeVisible();
+  for (const [title, hook] of [["Boondocking for beginners", ""], ["Hitch noises explained", "Hear that clunk?"]]) {
+    await projects.getByRole("button", { name: "New idea" }).click();
+    const editor = page.getByRole("dialog", { name: "Save an idea" });
+    await editor.getByLabel("Your working title").fill(title!);
+    await editor.getByLabel("Hook").fill(hook!);
+    await editor.getByLabel("New checklist step").fill(`Outline ${title}`);
+    await editor.getByRole("button", { name: "Save idea" }).click();
+    await expect(editor).toHaveCount(0);
+  }
+  await expect(projects.getByRole("article").first()).toHaveAccessibleName("Hitch noises explained");
+  await projects.getByLabel("Status of Boondocking for beginners").selectOption("ready");
+  await expect(projects.getByRole("article").first()).toHaveAccessibleName("Boondocking for beginners");
+  await projects.getByLabel("Outline Boondocking for beginners").check();
+  await expect(projects.getByRole("article").first()).toContainText("1 of 4 steps done");
+  await projects.getByLabel("Search ideas").fill("clunk");
+  await expect(projects.getByRole("article")).toHaveCount(1);
+  page.once("dialog", (dialog) => void dialog.accept());
+  await projects.getByRole("button", { name: "Delete" }).click();
+  await expect(projects.getByText("Idea deleted.")).toBeVisible();
+  await page.getByLabel("Settings", { exact: true }).click();
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await app.close();
+  await launch();
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]!.setBounds({ width: 960, height: 640 }));
+  await page.getByRole("button", { name: "Projects", exact: true }).click();
+  const card = page.getByRole("article", { name: "Boondocking for beginners" });
+  await expect(card.getByLabel("Outline Boondocking for beginners")).toBeChecked();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/projects-dark.png" });
+  const manifest = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
+  const state = await page.evaluate(() => window.desktop.getState());
+  expect(state.ok && state.value.version).toBe(manifest.version);
+});
+
 test("a second launch focuses the existing instance", async () => {
   await create("Single instance workspace");
   const child = spawn(
@@ -583,6 +624,28 @@ test("synchronizes daily analytics and uploads through the protected main-proces
         });
       if (url.hostname !== "www.googleapis.com")
         throw new Error("Unexpected test endpoint");
+      // A second public channel: six comparable uploads, one with ten times the usual views.
+      const rival = "UC9999999999999999999999";
+      if (url.pathname.endsWith("/channels") && url.searchParams.get("id") === rival)
+        return Response.json({ items: [{
+          id: rival, snippet: { title: "Fixture research channel" },
+          statistics: { subscriberCount: "4200" },
+          contentDetails: { relatedPlaylists: { uploads: "UUrival" } },
+        }] });
+      if (url.pathname.endsWith("/playlistItems") && url.searchParams.get("playlistId") === "UUrival")
+        return Response.json({ items: [1, 2, 3, 4, 5, 6].map((n) =>
+          ({ contentDetails: { videoId: `rivalvideo${n}` } })) });
+      if (url.pathname.endsWith("/videos") && url.searchParams.get("id")?.startsWith("rivalvideo"))
+        return Response.json({ items: [1, 2, 3, 4, 5, 6].map((n) => ({
+          id: `rivalvideo${n}`,
+          snippet: {
+            title: n === 4 ? "Tiny battery, huge winter" : `Rival upload ${n}`,
+            channelId: rival,
+            publishedAt: new Date(Date.now() - (20 + n) * 86_400_000).toISOString(),
+          },
+          statistics: { viewCount: n === 4 ? "10000" : "1000" },
+          contentDetails: { duration: "PT12M" },
+        })) });
       if (url.pathname.endsWith("/channels"))
         return Response.json({
           items: [
@@ -631,7 +694,7 @@ test("synchronizes daily analytics and uploads through the protected main-proces
             id: { videoId: "zzzzzzzzzzz" },
             snippet: {
               title: "RV solar battery upgrade",
-              channelId: "UC1234567890123456789012",
+              channelId: "UC9999999999999999999999",
               channelTitle: "Fixture research channel",
               publishedAt: "2026-01-04T10:00:00Z",
             },
@@ -708,6 +771,40 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await expect(research.getByRole("heading", { name: "RV solar battery upgrade" })).toBeVisible();
   await expect(research.getByText(/2,500/)).toBeVisible();
   await expect(research.getByText(/19 research searches remaining today/)).toBeVisible();
+  // Research becomes an original idea, and a source title cannot be reused as the concept.
+  await research.getByRole("button", { name: "Save an idea" }).click();
+  const editor = page.getByRole("dialog", { name: "Save an idea" });
+  await editor.getByLabel("Your working title").fill("RV Solar Battery Upgrade!");
+  await editor.getByRole("button", { name: "Save idea" }).click();
+  await expect(editor.getByRole("alert")).toContainText("Write your own working title");
+  await editor.getByLabel("Your working title").fill("One winter on a tiny battery");
+  await editor.getByLabel("Hook").fill("We ran out of power on night one");
+  await editor.getByLabel("New checklist step").fill("Film the battery bay");
+  await editor.getByRole("button", { name: "Add step" }).click();
+  await page.screenshot({ path: "test-results/idea-editor.png" });
+  await editor.getByRole("button", { name: "Save idea" }).click();
+  await expect(research.getByText("Idea saved. Find it in Projects.")).toBeVisible();
+  await expect(research.getByText("Used in 1 saved idea")).toBeVisible();
+  await research.getByRole("button", { name: "Watch channel Fixture research channel" }).click();
+  await expect(research.getByText("Fixture research channel added to Competitors.")).toBeVisible();
+  await page.getByRole("button", { name: "Competitors", exact: true }).click();
+  const competitors = page.getByRole("region", { name: "Competitor watchlist" });
+  await expect(competitors.getByText(/39 channel\s+checks left today/)).toBeVisible();
+  const breakout = competitors.getByRole("article", { name: "Tiny battery, huge winter" });
+  await expect(breakout.getByText("10.0× typical")).toBeVisible();
+  await expect(competitors.getByRole("article", { name: "Rival upload 1" })).toBeVisible();
+  await competitors.getByLabel("Only 2× or more").check();
+  await expect(competitors.getByRole("article", { name: /Rival upload/ })).toHaveCount(0);
+  await breakout.getByRole("button", { name: "Save an idea" }).click();
+  await expect(page.getByRole("dialog", { name: "Save an idea" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await competitors.getByLabel("Add a channel").fill("https://example.com/nope");
+  await competitors.getByRole("button", { name: "Watch channel" }).click();
+  await expect(competitors.getByRole("alert")).toContainText("Enter a channel ID");
+  await competitors.getByRole("button", { name: "Update Fixture research channel" }).click();
+  await expect(competitors.getByText(/38 channel\s+checks left today/)).toBeVisible();
+  await page.screenshot({ path: "test-results/competitors.png" });
   await page.getByRole("button", { name: "Optimize", exact: true }).click();
   const optimize = page.getByRole("region", { name: "Video optimization recommendations" });
   const card = optimize.locator(".optimize-feed-card");
