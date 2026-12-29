@@ -1735,12 +1735,6 @@ dialog {
   margin-left: 8px;
   max-width: 100%;
 }
-.nav-planned {
-  font-size: 10px;
-  margin-left: 8px;
-  color: var(--muted);
-  font-weight: 400;
-}
 .channel-dashboard .table-footer > div {
   display: flex;
   flex-wrap: wrap;
@@ -1998,3 +1992,33 @@ dialog {
   padding: 14px; margin-top: 12px;
 }
 .optimize-approval p { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* Projects and Competitors: shared filters, idea editor and checklists. */
+.desk-heading { margin: 28px 0 0; }
+.desk-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 16px 0; }
+.desk-filters > label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; flex: 1 1 180px; min-width: 0; }
+.desk-filters input:not([type="checkbox"]), .desk-filters select, .research-result .change-toolbar select,
+.idea-form input:not([type="checkbox"]), .idea-form select, .idea-form textarea {
+  width: 100%; min-width: 0; padding: 10px; font: inherit; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  font-size: 14px; font-weight: 400;
+}
+.research-content > .change-summary { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.research-content > .field-note { margin-bottom: 14px; }
+.research-result .change-toolbar { margin: 12px 0 0; }
+.research-result .change-toolbar select { width: auto; min-width: 130px; }
+.desk-filters > .desk-check { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+.idea-form { display: grid; gap: 14px; }
+.idea-form > label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.idea-form textarea { resize: vertical; }
+.idea-form fieldset { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.idea-form legend { padding: 0 5px; font-size: 13px; font-weight: 600; }
+.idea-task { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; overflow-wrap: anywhere; }
+.idea-task > span { min-width: 0; }
+.idea-task small { display: block; color: var(--muted); }
+.idea-task label, .idea-checklist label { display: flex; align-items: flex-start; gap: 8px; min-width: 0; font-weight: 400; }
+.idea-add-task { display: flex; gap: 8px; }
+.idea-add-task .button { flex-shrink: 0; }
+.idea-checklist { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.idea-checklist input, .idea-task input[type="checkbox"], .desk-check input { width: 18px; height: 18px; margin: 0; flex-shrink: 0; }
+.breakout { color: var(--accent); }

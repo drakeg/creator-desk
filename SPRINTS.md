@@ -14,7 +14,8 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 | --- | --- | --- | --- |
 | P0 | Restore green native CI and maintain accurate README badges | PRs [#99](https://github.com/drakeg/creator-desk/pull/99), [#101](https://github.com/drakeg/creator-desk/pull/101), [#102](https://github.com/drakeg/creator-desk/pull/102), [#103](https://github.com/drakeg/creator-desk/pull/103), [#104](https://github.com/drakeg/creator-desk/pull/104); follow-up [#105](https://github.com/drakeg/creator-desk/issues/105) | CI / audit / documentation validator |
 | P0 | One-click add suggested tags to **local draft**, not YouTube | PR [#99](https://github.com/drakeg/creator-desk/pull/99) in review | Tag remains unapproved, exact-diff approval still required; all native jobs green |
-| P1 | Reversible needs-review filter on owned-video Optimize feed | [#106](https://github.com/drakeg/creator-desk/issues/106), [PR #107](https://github.com/drakeg/creator-desk/pull/107) in review | Count only actionable metadata gaps; preserve local drafts and approval state |\n| P1 | Next reviewable creator optimization slice | [Optimization story #83](https://github.com/drakeg/creator-desk/issues/83) | Ground recommendations in actual owner-provided context; do not invent volume/rankings |
+| P1 | Reversible needs-review filter on owned-video Optimize feed | [#106](https://github.com/drakeg/creator-desk/issues/106), [PR #107](https://github.com/drakeg/creator-desk/pull/107) in review | Count only actionable metadata gaps; preserve local drafts and approval state |
+| P1 | Next reviewable creator optimization slice | [Optimization story #83](https://github.com/drakeg/creator-desk/issues/83) | Ground recommendations in actual owner-provided context; do not invent volume/rankings |
 | P1 | Validate opt-in YouTube editing against explicitly selected own test video | [Approval story #89](https://github.com/drakeg/creator-desk/issues/89) | No bulk updates, unapproved fields unchanged, precise audit, owner acceptance |
 | P1 | Define first creator/SMB pilot and pricing hypotheses | [BACKLOG.md](BACKLOG.md) | Customer interviews/real usage evidence, not fabricated validation |
 
@@ -22,7 +23,15 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
-## Release checkpoint — v0.16.1 candidate
+## Projects and Competitors increment (in review, unreleased)
+
+- **Projects ([#82](https://github.com/drakeg/creator-desk/issues/82)):** the placeholder tab is now a local idea board with hook, angle, notes, checklist, status, search and source citations. **Save an idea** is available on Research and Competitors results. A source video's title cannot be reused as the idea's title. "Closest to done" sorts by the creator's own status and finished steps only.
+- **Competitors ([#81](https://github.com/drakeg/creator-desk/issues/81)):** the placeholder tab is now a watchlist of up to 15 public channels. Each upload is compared with the median of at least five uploads from the same channel with similar length and age; otherwise the reason for no comparison is shown. Limited to 40 user-triggered checks per workspace per UTC day; saved results are cleared after 30 days.
+- **Storage:** both use workspace-scoped records in the existing SQLite settings table, validated on open, backup and restore. No schema migration, OAuth scope, dependency or paid service was added.
+- **Repairs:** the app now reports its real version (it was fixed at 0.15.1 in Settings and 0.12 in the sidebar), and working tabs no longer say "Planned".
+- **Open verification:** live Google-account behavior is untested; CI uses synthetic YouTube responses. Issues close only after a release is tested.
+
+## Release checkpoint — v0.16.1 (published December 28, 2026)
 
 - **Scope:** Patch release incorporating merged [#171](https://github.com/drakeg/creator-desk/pull/171) and [#172](https://github.com/drakeg/creator-desk/pull/172): synchronous draft-operation exclusion and regression coverage. The previously published [v0.16.0](https://github.com/drakeg/creator-desk/releases/tag/v0.16.0) predates those fixes.
 - **Acceptance:** All four platform CI build/install/E2E tests, badge validation, high-severity npm audit, signed/unsigned artifact disclosures, SHA256 manifest and exact release tag verified before publishing as complete.

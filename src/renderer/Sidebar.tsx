@@ -4,6 +4,7 @@ import {
   Compass,
   FolderClosed,
   LayoutGrid,
+  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -12,7 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import type { CoreState, Result } from "../shared/contracts";
-import type { Destination } from "./Overview";
+import type { Destination } from "./navigation";
 import { brand } from "./brand";
 interface Props {
   state: CoreState | null;
@@ -29,7 +30,7 @@ const navigation = [
   { name: "Dashboard", icon: LayoutGrid },
   { name: "Research", icon: Compass },
   { name: "Optimize", icon: ShieldCheck },
-  { name: "Comments", icon: Users },
+  { name: "Comments", icon: MessageSquare },
   { name: "Competitors", icon: Users },
   { name: "Projects", icon: FolderClosed },
   { name: "Studio", icon: Clapperboard },
@@ -101,24 +102,13 @@ export function Sidebar({
           <button
             key={name}
             aria-current={page === name ? "page" : undefined}
-            title={
-              ["Research", "Competitors", "Projects"].includes(name)
-                ? `${name} · Planned`
-                : collapsed
-                  ? name
-                  : undefined
-            }
+            title={collapsed ? name : undefined}
             aria-label={name}
             onClick={() => navigate(name)}
             disabled={busy}
           >
             <Icon size={18} />
-            <span>
-              {name}
-              {["Research", "Competitors", "Projects"].includes(name) && (
-                <small className="nav-planned">Planned</small>
-              )}
-            </span>
+            <span>{name}</span>
           </button>
         ))}
       </nav>
@@ -127,7 +117,7 @@ export function Sidebar({
           <ShieldCheck size={17} />
           <div>
             <strong>Local by design</strong>
-            <p>Your work. On your Mac.</p>
+            <p>Your work. On this computer.</p>
           </div>
         </div>
         <button
@@ -141,7 +131,7 @@ export function Sidebar({
         </button>
         <div className="sidebar-footer">
           <span>
-            DESKTOP PREVIEW <span className="version">0.12</span>
+            DESKTOP PREVIEW <span className="version">{state?.version}</span>
           </span>
           <button
             className="icon-button"

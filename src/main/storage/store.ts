@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { version as appVersion } from "../../../package.json";
 import { mkdirSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -122,7 +123,7 @@ export class Store {
       appearance: appearance.parse(this.setting("appearance", "system")),
       sidebarCollapsed: this.setting("sidebarCollapsed", false),
       dataLocation: this.root,
-      version: "0.15.1",
+      version: appVersion,
     };
   }
   create(input: unknown): Workspace {
