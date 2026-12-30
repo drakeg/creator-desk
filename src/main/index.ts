@@ -24,6 +24,7 @@ import { openRegularFile } from "./storage/files";
 import { CredentialVault } from "./credentials";
 import { reachQuery } from "../shared/reach";
 import { retentionQuery } from "../shared/retention";
+import { audienceQuery } from "../shared/audience";
 import { saveChange, changeId, officialYouTubeSource } from "../shared/youtube-changes";
 import { YouTubeChanges } from "./youtube/change-tracker";
 import { Competitors } from "./youtube/competitors";
@@ -160,6 +161,9 @@ function configureIPC() {
   handle("getRetention", retentionQuery, (input) => youtube.retention(retentionQuery.parse(input)));
   handle("syncRetention", retentionQuery, (input) => youtube.syncRetention(retentionQuery.parse(input)));
   handleImmediate("cancelRetention", z.undefined(), () => youtube.cancelRetention());
+  handle("getAudience", audienceQuery, (input) => youtube.audience(audienceQuery.parse(input)));
+  handle("syncAudience", audienceQuery, (input) => youtube.syncAudience(audienceQuery.parse(input)));
+  handleImmediate("cancelAudience", z.undefined(), () => youtube.cancelAudience());
   handle("syncReach", z.undefined(), () => youtube.syncReach());
   handle("cancelReach", z.undefined(), () => youtube.cancelReach());
   handle("getChannelHistory", z.undefined(), () => youtube.history());

@@ -3,6 +3,7 @@ import { validateReachCache } from "../youtube/reach-cache";
 import { validateRetentionCache } from "../youtube/retention-cache";
 import { validateYouTubeChanges } from "../youtube/change-tracker";
 import { validateCompetitors } from "../youtube/competitors";
+import { validateAudienceCache } from "../youtube/audience";
 import { validateIdeas } from "./ideas";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
@@ -126,6 +127,7 @@ export function checkDatabase(db: DatabaseSync) {
   validateReachCache(db, workspaces);
   validateRetentionCache(db, workspaces);
   validateYouTubeChanges(db, workspaces);
+  validateAudienceCache(db, workspaces);
   validateIdeas(db, workspaces);
   validateCompetitors(db, workspaces);
   if (version === 2) {

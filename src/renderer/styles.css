@@ -2022,3 +2022,8 @@ dialog {
 .idea-checklist { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
 .idea-checklist input, .idea-task input[type="checkbox"], .desk-check input { width: 18px; height: 18px; margin: 0; flex-shrink: 0; }
 .breakout { color: var(--accent); }
+
+/* Audience: independent breakdown tables sharing the retention filters. */
+.audience-section { margin: 28px 0; }
+.audience-section h3 { margin: 0 0 10px; }
+.audience-section progress { width: 80px; height: 8px; accent-color: var(--accent); vertical-align: middle; }

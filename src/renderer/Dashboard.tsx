@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChannelHistory, YouTubeState } from "../shared/youtube";
 import { Reach } from "./Reach";
 import { Retention } from "./Retention";
+import { Audience } from "./Audience";
 import { YouTubeChanges } from "./YouTubeChanges";
 import { ReportLibrary } from "./ReportLibrary";
 import { ReportChart } from "./ReportChart";
@@ -16,7 +17,7 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [tab, setTab] = useState<"channel" | "reach" | "reports" | "retention" | "changes">("channel");
+  const [tab, setTab] = useState<"channel" | "reach" | "reports" | "retention" | "audience" | "changes">("channel");
   const [preset, setPreset] = useState("all");
   const [startDate, setStart] = useState("");
   const [endDate, setEnd] = useState("");
@@ -181,6 +182,13 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
           Retention
         </button>
         <button
+          className={`button ${tab === "audience" ? "primary" : "secondary"}`}
+          aria-pressed={tab === "audience"}
+          onClick={() => setTab("audience")}
+        >
+          Audience
+        </button>
+        <button
           className={`button ${tab === "changes" ? "primary" : "secondary"}`}
           aria-pressed={tab === "changes"}
           onClick={() => setTab("changes")}
@@ -197,6 +205,9 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
       </div>
       {tab === "changes" ? (
         <YouTubeChanges channelName={connection?.snapshot?.title ?? "this channel"} />
+      ) : tab === "audience" ? (
+        <Audience key={history?.channelId ?? "none"} history={history} connection={connection}
+          openSettings={openSettings} />
       ) : tab === "retention" ? (
         <Retention
           key={history?.channelId ?? connection?.snapshot?.id ?? "unconnected"}

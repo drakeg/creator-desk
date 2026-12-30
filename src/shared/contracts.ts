@@ -101,6 +101,9 @@ export interface DesktopCore {
   getRetention(input: import("./retention").RetentionQuery): Promise<Result<import("../main/youtube/retention-cache").RetentionCacheRecord | null>>;
   syncRetention(input: import("./retention").RetentionQuery): Promise<Result<import("../main/youtube/retention-cache").RetentionCacheRecord>>;
   cancelRetention(): Promise<Result<null>>;
+  getAudience(input: import("./audience").AudienceQuery): Promise<Result<import("./audience").AudienceRecord | null>>;
+  syncAudience(input: import("./audience").AudienceQuery): Promise<Result<import("./audience").AudienceRecord>>;
+  cancelAudience(): Promise<Result<null>>;
   cancelReach(): Promise<Result<null>>;
   getChannelHistory(): Promise<
     Result<import("./youtube").ChannelHistory | null>
