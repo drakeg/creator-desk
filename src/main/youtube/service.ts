@@ -23,6 +23,8 @@ import { reachSetup, type ReachOverview } from "../../shared/reach";
 import { ReachCache } from "./reach-cache";
 import { RetentionCache } from "./retention-cache";
 import { fetchVideoRetention } from "./retention";
+import { fetchAudience, readAudience, saveAudience } from "./audience";
+import { audienceQuery, type AudienceQuery } from "../../shared/audience";
 import { retentionQuery, type RetentionQuery } from "../../shared/retention";
 import { ingestReachReports } from "./reach-ingest";
 import { readReachOverview, reachSetupKey } from "./reach-overview";
@@ -78,6 +80,7 @@ export class YouTube {
   >();
   private reachControllers = new Map<string, AbortController>();
   private retentionControllers = new Map<string, AbortController>();
+  private audienceControllers = new Map<string, AbortController>();
   private reachRefreshes = new Map<string, Promise<ReachOverview>>();
   private reachJobs = new Map<
     string,
@@ -259,6 +262,8 @@ export class YouTube {
   cancelAll() {
     for (const controller of this.retentionControllers.values()) controller.abort();
     this.retentionControllers.clear();
+    for (const controller of this.audienceControllers.values()) controller.abort();
+    this.audienceControllers.clear();
     for (const controller of this.reachControllers.values()) controller.abort();
     this.reachControllers.clear();
     this.reachJobs.clear();
@@ -285,6 +290,7 @@ export class YouTube {
     this.syncs.get(id)?.controller.abort();
     this.reachControllers.get(id)?.abort();
     this.retentionControllers.get(id)?.abort();
+    this.audienceControllers.get(id)?.abort();
     this.editAttempts.get(id)?.abort();
     this.editAttempts.delete(id);
     this.editErrors.delete(id);
@@ -1059,34 +1065,54 @@ export class YouTube {
 
   async syncRetention(input: RetentionQuery) {
     const query = retentionQuery.parse(input);
+    return this.refreshAnalytics(this.retentionControllers, query.channelId, "Retention",
+      (token, transport, signal) => fetchVideoRetention(token, query, transport, signal),
+      (points, checked) => new RetentionCache(this.store).save(query, points, checked));
+  }
+  audience(input: AudienceQuery) {
+    const query = audienceQuery.parse(input);
+    if (this.state().snapshot?.id !== query.channelId)
+      throw new CoreError("INVALID_INPUT", "Sync the connected YouTube channel before opening audience data.");
+    return readAudience(this.store, this.workspace(), query);
+  }
+  cancelAudience() {
+    this.audienceControllers.get(this.workspace())?.abort();
+    return null;
+  }
+  async syncAudience(input: AudienceQuery) {
+    const query = audienceQuery.parse(input);
     const id = this.workspace();
-    if (this.retentionControllers.has(id)) {
-      throw new CoreError("INVALID_INPUT", "A retention refresh is already running for this channel.");
-    }
+    return this.refreshAnalytics(this.audienceControllers, query.channelId, "Audience",
+      (token, transport, signal) => fetchAudience(token, query, transport, signal),
+      (data) => saveAudience(this.store, id, query, data));
+  }
+  /** One cancellable refresh per workspace, discarded if the account or channel changes. */
+  private async refreshAnalytics<T, R>(
+    controllers: Map<string, AbortController>, channelId: string, name: "Retention" | "Audience",
+    load: (token: string, transport: Transport, signal: AbortSignal) => Promise<T>,
+    save: (value: T, checked: () => void) => R,
+  ): Promise<R> {
+    const id = this.workspace();
+    if (controllers.has(id))
+      throw new CoreError("INVALID_INPUT", `${name} refresh is already running for this channel.`);
     const channel = this.state().snapshot;
-    if (!channel || channel.id !== query.channelId) {
-      throw new CoreError("INVALID_INPUT", "Choose a video from the selected YouTube channel.");
-    }
+    if (!channel || channel.id !== channelId)
+      throw new CoreError("INVALID_INPUT", "Choose data from the selected YouTube channel.");
     const controller = new AbortController();
-    this.retentionControllers.set(id, controller);
+    controllers.set(id, controller);
     try {
       const token = await this.access(id, true);
       // Refreshing an expired token may update the vault. Capture the active
       // account identity after access, without confusing a refresh for a switch.
-      const refreshedAccount = this.vault.get(key(id));
-      if (!refreshedAccount || this.workspace() !== id || controller.signal.aborted ||
-          this.state().snapshot?.id !== channel.id) {
-        throw new CoreError("CANCELLED", "Retention refresh stopped. Previous history is unchanged.");
-      }
+      const account = this.vault.get(key(id));
       const checked = () => {
-        if (controller.signal.aborted || this.workspace() !== id ||
-            this.vault.get(key(id)) !== refreshedAccount ||
-            this.state().snapshot?.id !== channel.id) {
-          throw new CoreError("CANCELLED", "Retention refresh stopped. Previous history is unchanged.");
-        }
+        if (!account || controller.signal.aborted || this.workspace() !== id ||
+            this.vault.get(key(id)) !== account || this.state().snapshot?.id !== channel.id)
+          throw new CoreError("CANCELLED", `${name} refresh stopped. Previous history is unchanged.`);
       };
+      checked();
       // All subsequent transport requests are guarded against account switches.
-      const guardedTransport: Transport = async (url, init) => {
+      const guarded: Transport = async (url, init) => {
         checked();
         const response = await this.transport(url, {
           ...init,
@@ -1097,11 +1123,9 @@ export class YouTube {
         checked();
         return response;
       };
-      let points;
+      let value: T;
       try {
-        points = await fetchVideoRetention(
-          token, query, guardedTransport, controller.signal,
-        );
+        value = await load(token, guarded, controller.signal);
       } catch (error) {
         // The shared HTTP helper may normalize an aborted request into a
         // transport error. Prefer the actual cancellation/account guard.
@@ -1109,11 +1133,9 @@ export class YouTube {
         throw error;
       }
       checked();
-      return new RetentionCache(this.store).save(query, points, checked);
+      return save(value, checked);
     } finally {
-      if (this.retentionControllers.get(id) === controller) {
-        this.retentionControllers.delete(id);
-      }
+      if (controllers.get(id) === controller) controllers.delete(id);
     }
   }
 

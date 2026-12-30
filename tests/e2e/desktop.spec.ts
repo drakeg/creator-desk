@@ -600,6 +600,20 @@ test("synchronizes daily analytics and uploads through the protected main-proces
           rows: [[0, 1.4, 0.9], [0.5, 0.75, 0.6], [1, 0.2, 0.4]],
         });
       }
+      const dimension = url.searchParams.get("dimensions");
+      if (url.hostname === "youtubeanalytics.googleapis.com" && dimension !== "day") {
+        const audience: Record<string, unknown[][]> = {
+          "": [[150, 600]],
+          country: [["CA", 40, 160], ["US", 100, 400]],
+          deviceType: [["MOBILE", 50, 100], ["TV", 100, 500]],
+          subscribedStatus: [["SUBSCRIBED", 60, 300], ["UNSUBSCRIBED", 90, 300]],
+          "ageGroup,gender": [["age55-64", "male", 61.5], ["age65-", "female", 30]],
+        };
+        const names = [...(dimension ? dimension.split(",") : []), ...url.searchParams.get("metrics")!.split(",")];
+        return Response.json({
+          columnHeaders: names.map((name) => ({ name })), rows: audience[dimension ?? ""],
+        });
+      }
       if (url.hostname === "youtubeanalytics.googleapis.com")
         return Response.json({
           columnHeaders: [
@@ -886,6 +900,24 @@ test("synchronizes daily analytics and uploads through the protected main-proces
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await page.getByRole("button", { name: "Audience", exact: true }).click();
+  const audience = page.getByRole("region", { name: "Audience analytics" });
+  await expect(audience.getByText(/Nothing saved for these dates yet/)).toBeVisible();
+  await audience.getByRole("button", { name: "Refresh audience" }).click();
+  const countries = audience.getByRole("region", { name: "Country" });
+  await expect(countries.locator("tbody tr").first()).toContainText("71.4%");
+  await expect(countries.getByText(/channel total for these dates is 150/)).toBeVisible();
+  await expect(audience.getByRole("region", { name: "Device" }).locator("tbody tr").first()).toContainText("TV");
+  await expect(audience.getByRole("region", { name: "Subscription" })).toContainText("Not subscribed");
+  const demographics = audience.getByRole("region", { name: "Age and gender" });
+  await expect(demographics.getByText("61.5%", { exact: true })).toBeVisible();
+  await expect(demographics.getByText("Not reported", { exact: true })).toHaveCount(2);
+  await page.screenshot({ path: "test-results/audience.png" });
+  // Leaving and returning reads the saved copy instead of requesting again.
+  await page.getByRole("button", { name: "Connected channel", exact: true }).click();
+  await page.getByRole("button", { name: "Audience", exact: true }).click();
+  await expect(countries.locator("tbody tr").first()).toContainText("71.4%");
+  await page.getByRole("button", { name: "Connected channel", exact: true }).click();
   await page.getByLabel("Search channel videos").fill("not present");
   await expect(
     page.getByText("No videos returned or matching this search."),

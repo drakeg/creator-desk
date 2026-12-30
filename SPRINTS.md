@@ -23,7 +23,14 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
-## Projects and Competitors increment (in review, unreleased)
+## Audience increment (in review, unreleased)
+
+- **Dashboard → Audience ([#37](https://github.com/drakeg/creator-desk/issues/37), [#38](https://github.com/drakeg/creator-desk/issues/38), [#39](https://github.com/drakeg/creator-desk/issues/39)):** country, device, subscription and age/gender tables for a chosen date range. Volume shares are out of the listed views, with the channel total shown when it differs. Age and gender percentages are YouTube's own and are kept separate; withheld groups say "Not reported", never 0%.
+- **Storage:** the 12 most recently refreshed date ranges per workspace are kept for offline use and validated on open, backup and restore. Uses the existing analytics permission.
+- **CI reliability:** `retry-unassigned-runners.yml` re-runs a build job only when GitHub cancelled it before it started (up to three times). Jobs that ran and failed are never retried.
+- **Open verification:** live Google-account behavior is untested; CI uses synthetic YouTube responses.
+
+## Projects and Competitors increment (merged in [#175](https://github.com/drakeg/creator-desk/pull/175), unreleased)
 
 - **Projects ([#82](https://github.com/drakeg/creator-desk/issues/82)):** the placeholder tab is now a local idea board with hook, angle, notes, checklist, status, search and source citations. **Save an idea** is available on Research and Competitors results. A source video's title cannot be reused as the idea's title. "Closest to done" sorts by the creator's own status and finished steps only.
 - **Competitors ([#81](https://github.com/drakeg/creator-desk/issues/81)):** the placeholder tab is now a watchlist of up to 15 public channels. Each upload is compared with the median of at least five uploads from the same channel with similar length and age; otherwise the reason for no comparison is shown. Limited to 40 user-triggered checks per workspace per UTC day; saved results are cleared after 30 days.

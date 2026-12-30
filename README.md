@@ -15,7 +15,7 @@ An installable desktop app for synchronizing YouTube channel history, importing 
 
 Each feature PR produces macOS, Windows and Linux installer artifacts in its GitHub Actions **Desktop releases** run. Download a successful platform build from the run's **Artifacts** section without waiting for the next formal version bump; see [how to test PR builds](docs/TEST-BUILDS.md). Preview artifacts are retained for 14 days. PR builds may not include publisher-managed Google OAuth configuration.
 
-**Competitors** watches up to 15 public channels and compares each recent upload with that channel's own typical views. **Projects** keeps video ideas with their hook, angle, checklist and research sources, and is included in backups.
+**Dashboard → Audience** shows countries, devices, subscription status and age/gender for a date range you choose. **Competitors** watches up to 15 public channels and compares each recent upload with that channel's own typical views. **Projects** keeps video ideas with their hook, angle, checklist and research sources, and is included in backups.
 
 The current GUI includes **Research** (real topic discovery), **Optimize** (automatic thumbnail-first recommendations for your own uploads, plus individually approved YouTube metadata edits when separately authorized), and **Comments** (read-only recent/unanswered comment triage). See [Google editing permission and review safeguards](docs/YOUTUBE-EDITING.md) before enabling video writes. Deeper AI-backed recommendations, replies and full-history comment paging remain in the backlog.
 
