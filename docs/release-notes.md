@@ -16,6 +16,7 @@ New: Dashboard → Audience
 - The 12 most recently refreshed date ranges stay available offline.
 
 Fixed
+- Important: versions 0.15.0 to 0.16.1 could stop opening, and could not create backups, after saving about 40 or more comments. If this happened to you, install 0.17.0 and open it. Your workspace, comments and reviewed marks are recovered automatically.
 - Settings and the sidebar now show the app's real version.
 - Working tabs no longer say "Planned".
 

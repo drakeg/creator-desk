@@ -25,7 +25,7 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 ## Release checkpoint — v0.17.0 (prepared, not yet published)
 
-- **Scope:** Minor release with Projects and Competitors ([#175](https://github.com/drakeg/creator-desk/pull/175)), Audience and the unassigned-runner retry ([#177](https://github.com/drakeg/creator-desk/pull/177)), and the npm audit fixes ([#180](https://github.com/drakeg/creator-desk/pull/180)).
+- **Scope:** Minor release with Projects and Competitors ([#175](https://github.com/drakeg/creator-desk/pull/175)), Audience and the unassigned-runner retry ([#177](https://github.com/drakeg/creator-desk/pull/177)), the npm audit fixes ([#180](https://github.com/drakeg/creator-desk/pull/180)), and the comments storage fix that lets affected apps open again ([#182](https://github.com/drakeg/creator-desk/pull/182)).
 - **Publishing:** Merging the version bump to `main` publishes the release once all four native builds pass. Verify the seven downloads and `SHA256SUMS.txt` on the release page before calling it complete.
 - **Open verification:** Live Google-account behavior for all three features. Issues #37, #38, #39, #81 and #82 stay open until the published release is tested.
 
