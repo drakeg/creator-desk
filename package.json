@@ -55,7 +55,8 @@
     "forge": "./forge.config.cjs"
   },
   "overrides": {
-    "tar": "^8.1.2",
-    "plist": "^6.0.0"
+    "tar": "^8.2.3",
+    "plist": "^6.0.0",
+    "glob": "^15.0.20"
   }
 }
