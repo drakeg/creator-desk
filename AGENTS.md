@@ -3,6 +3,7 @@
 ## Scope and safety
 - Creator Desk is an Electron, React and TypeScript desktop application; always inspect this repository's own manifests, workflow and source before making claims about technologies, runtime versions or supported platforms.
 - Never write to a creator's YouTube channel without per-video, per-field explicit confirmation. Preserve unapproved title, description and tags exactly, and retain the checked-field audit trail.
+- Never post a comment reply without its own review and confirmation of the exact text, channel and parent comment. Never repeat an uncertain post automatically, and never connect AI output or scheduled checks to posting.
 - Use GitHub issues and [tasks/plan.md](tasks/plan.md) for Sprint and backlog tracking. Describe intended scope, tests and acceptance in each PR. Fix build breaks in the current PR without unrelated feature changes.
 
 ## White-label safeguards

@@ -1,16 +1,36 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   InboxFilter, InboxItem, InboxSnapshot, InboxSort, RefreshCommentsInput, ThreadReplies,
 } from "../shared/comments";
 import { commentReplyContext, REFRESH_DEPTHS, selectInboxItems } from "../shared/comments";
 import type { Result } from "../shared/contracts";
 import { ownedShortsUploads } from "../shared/owned-shorts";
+import type { CommentCheckState, PostReplyResult, ReplyRecord } from "../shared/comment-replies";
+import type { ShortsState } from "../shared/shorts";
+import type { YouTubeState } from "../shared/youtube";
+import { CommentReply } from "./CommentReply";
+import { CommentCheckControl, ReplySettings } from "./CommentSettings";
 
 const PAGE = 50;
 const DAY = 86_400_000;
 type Replies = Omit<ThreadReplies, "inbox">;
 
-/** Channel-scoped read-only triage, deliberately distinct from posting replies. */
+const OUTCOMES: Record<PostReplyResult["outcome"], string> = {
+  verified: "Your reply is on YouTube.",
+  accepted: "YouTube accepted your reply, but it does not show in the thread yet. Check again in a few minutes.",
+  uncertain: "YouTube has not confirmed this reply. Nothing will be sent again automatically. Check again in a few minutes.",
+  existing: "Your channel's reply is already in this conversation, so nothing new was posted.",
+};
+/** Changes made by a refresh that the creator would otherwise not notice. */
+function missingNotice(before: InboxSnapshot | null, next: InboxSnapshot): string {
+  const kept = new Set(next.items.map(item => item.id));
+  const missing = before?.channelId === next.channelId && next.items.length < 500
+    ? before.items.filter(item => !kept.has(item.id)).length : 0;
+  return missing ? `YouTube no longer returns ${missing} saved ${missing === 1 ? "conversation" : "conversations"}. ` +
+    "They may be deleted, hidden or held for review." : "";
+}
+
+/** Channel-scoped triage. Replies are posted only from a reviewed, confirmed composer. */
 export function CommentsInbox() {
   const [inbox, setInbox] = useState<InboxSnapshot | null>(null);
   const [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map());
@@ -27,6 +47,13 @@ export function CommentsInbox() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [connection, setConnection] = useState<YouTubeState | null>(null);
+  const [providers, setProviders] = useState<ShortsState["providers"] | null>(null);
+  const [records, setRecords] = useState<ReplyRecord[]>([]);
+  const [checks, setChecks] = useState<CommentCheckState | null>(null);
+  const current = useRef<InboxSnapshot | null>(null);
+  const working = useRef(false);
+  useEffect(() => { current.current = inbox; }, [inbox]);
   useEffect(() => {
     let active = true;
     void window.desktop.getCommentsInbox()
@@ -40,25 +67,66 @@ export function CommentsInbox() {
     // Titles only label comments. Without synced uploads, video IDs are shown.
     void Promise.all([window.desktop.getYouTube(), window.desktop.getChannelHistory()])
       .then(([youtube, history]) => {
+        if (active && youtube.ok) setConnection(youtube.value);
         if (active && youtube.ok && history.ok)
           setTitles(new Map(ownedShortsUploads(youtube.value, history.value).map(v => [v.id, v.title])));
       })
       .catch(() => {});
+    void window.desktop.listCommentReplies()
+      .then(r => { if (active && r.ok) setRecords(r.value); }).catch(() => {});
+    void window.desktop.shorts.get()
+      .then(r => { if (active && r.ok) setProviders(r.value.providers); }).catch(() => {});
     return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!connection?.editingPending) return;
+    let active = true;
+    const timer = setInterval(() => {
+      void window.desktop.getYouTube()
+        .then(r => { if (active && r.ok) setConnection(r.value); }).catch(() => {});
+    }, 900);
+    return () => { active = false; clearInterval(timer); };
+  }, [connection?.editingPending]);
+  // Shows what a scheduled check saved. Reading this status never contacts YouTube.
+  useEffect(() => {
+    let active = true;
+    async function poll() {
+      const status = await window.desktop.getCommentChecks();
+      if (!active || !status.ok) return;
+      setChecks(status.value);
+      const shown = current.current;
+      if (!status.value.lastCheckedAt || status.value.lastCheckedAt === shown?.fetchedAt || working.current) return;
+      const saved = await window.desktop.getCommentsInbox();
+      if (!active || !saved.ok || !saved.value || working.current) return;
+      const next = saved.value;
+      setInbox(next);
+      const before = new Map(shown?.items.map(item => [item.id, item]));
+      const same = new Set(next.items.filter(item => {
+        const old = before.get(item.id);
+        return old?.updatedAt === item.updatedAt && old.replyCount === item.replyCount;
+      }).map(item => item.id));
+      setReplies(all => Object.fromEntries(Object.entries(all).filter(([id]) => same.has(id))));
+      if (shown) setNotice(missingNotice(shown, next));
+    }
+    const update = () => void poll().catch(() => {});
+    update();
+    const timer = setInterval(update, 5000);
+    return () => { active = false; clearInterval(timer); };
   }, []);
   async function run<T>(
     label: string, call: () => Promise<Result<T>>, done: (value: T) => void, failed: string,
   ) {
+    working.current = true;
     setBusy(label); setError(""); setNotice("");
     try {
       const r = await call();
       if (r.ok) done(r.value);
       else setError(r.error.message);
     } catch { setError(failed); }
-    finally { setBusy(""); }
+    finally { working.current = false; setBusy(""); }
   }
   const refresh = () => run("refresh", () => window.desktop.refreshComments({ threads: depth }), value => {
-    setInbox(value); setReplies({}); setUndo([]);
+    setInbox(value); setReplies({}); setUndo([]); setNotice(missingNotice(inbox, value));
   }, "Comments could not be refreshed. Existing data is preserved.");
   const mark = (ids: string[], unread: boolean) => run("mark",
     () => window.desktop.markComments({ ids, unread }), value => {
@@ -66,11 +134,17 @@ export function CommentsInbox() {
       setUndo(unread ? [] : ids);
       setNotice(`${ids.length} ${ids.length === 1 ? "comment" : "comments"} marked ${unread ? "new" : "reviewed"}.`);
     }, "Could not update these comments.");
+  const showThread = (id: string, { inbox: next, ...rest }: ThreadReplies) => {
+    setInbox(next);
+    setReplies(all => ({ ...all, [id]: rest }));
+  };
   const loadReplies = (id: string) => run(id, () => window.desktop.getCommentReplies({ id }),
-    ({ inbox: next, ...rest }) => {
-      setInbox(next);
-      setReplies(current => ({ ...current, [id]: rest }));
-    }, "Replies could not be loaded. Your inbox is unchanged.");
+    value => showThread(id, value), "Replies could not be loaded. Your inbox is unchanged.");
+  const showResult = (id: string, value: PostReplyResult) => {
+    setInbox(value.inbox); setRecords(value.records); setNotice(OUTCOMES[value.outcome]);
+    // Replies loaded earlier no longer show the whole conversation.
+    setReplies(all => Object.fromEntries(Object.entries(all).filter(([key]) => key !== id)));
+  };
   async function copyContext(item: InboxItem) {
     setError(""); setNotice("");
     try {
@@ -102,7 +176,7 @@ export function CommentsInbox() {
     <div className="studio-intro">
       <h2>Comments that need your attention</h2>
       <p>Review recent activity and conversations awaiting a reply, using data from your connected channel.
-        This inbox never posts comments automatically.</p>
+        Nothing is posted until you review and confirm a reply.</p>
     </div>
     <div className="youtube-actions">
       <button className="button primary" type="button" disabled={!!busy}
@@ -113,6 +187,14 @@ export function CommentsInbox() {
         {REFRESH_DEPTHS.map(n => <option value={n} key={n}>Newest {n} threads</option>)}
       </select>
     </div>
+    {checks && <CommentCheckControl checks={checks} disabled={!!busy || !connection?.snapshot}
+      onChange={minutes => void run("checks", () => window.desktop.setCommentChecks({ minutes }), setChecks,
+        "This setting could not be saved.")}/>}
+    <ReplySettings connection={connection} providers={providers} busy={!!busy}
+      onAllow={() => void run("allow", () => window.desktop.enableYouTubeEditing(), setConnection,
+        "Could not start Google authorization.")}
+      perform={operation => run("provider", operation, state => setProviders(state.providers),
+        "The AI provider could not be changed.")}/>
     <div className="desk-filters">
       <label>Show
         <select value={filter} onChange={e => choose(setFilter)(e.target.value as InboxFilter)}>
@@ -156,7 +238,9 @@ export function CommentsInbox() {
       <button className="button secondary" type="button" disabled={!!busy}
         onClick={() => void mark(unread, false)}>Mark all {unread.length} matching as reviewed</button>
     </div>}
-    {!loading && inbox && !matching.length && <p>No comments match the selected filter and search in the current snapshot.</p>}
+    {!loading && inbox && !items.length && <p>The last refresh worked, but YouTube returned no viewer comments for this channel.
+      Comments that are deleted, hidden, held for review or turned off are not included.</p>}
+    {!loading && inbox && items.length > 0 && !matching.length && <p>No comments match the selected filter and search in the current snapshot.</p>}
     <div className="research-results">
       {displayed.map(item => {
         const thread = replies[item.id];
@@ -198,6 +282,10 @@ export function CommentsInbox() {
             <button className="button secondary" type="button" disabled={!!busy}
               onClick={() => void mark([item.id], !item.unread)}>{item.unread ? "Mark reviewed" : "Mark as new"}</button>
           </div>
+          <CommentReply item={item} connection={connection} busy={busy} run={run}
+            videoTitle={item.videoId ? titles.get(item.videoId) ?? item.videoId : "Not attached to a video"}
+            records={records.filter(record => record.threadId === item.id)} provider={providers?.replies}
+            onResult={value => showResult(item.id, value)} onThread={value => showThread(item.id, value)}/>
         </article>;
       })}
     </div>

@@ -1,6 +1,20 @@
 import { useState } from "react";
 import type { AiPurpose, AiStatus, ShortsState } from "../shared/shorts";
 import type { Result } from "../shared/contracts";
+const PURPOSES: Record<AiPurpose, { title: string; permission: string }> = {
+  clips: {
+    title: "Clip suggestions",
+    permission: "Allow this provider to read the transcript when I request clip suggestions.",
+  },
+  speech: {
+    title: "Speech transcription",
+    permission: "Allow this provider to receive extracted audio when I request transcription.",
+  },
+  replies: {
+    title: "Reply drafts",
+    permission: "Allow this provider to read a comment, its replies and the video title when I request a draft for it.",
+  },
+};
 export function AIProvider({
   purpose,
   status,
@@ -13,11 +27,11 @@ export function AIProvider({
   perform: (operation: () => Promise<Result<ShortsState>>) => Promise<void>;
 }) {
   const [kind, setKind] = useState(
-    status?.config.kind ?? (purpose === "clips" ? "ollama" : "compatible"),
+    status?.config.kind ?? (purpose !== "speech" ? "ollama" : "compatible"),
   );
   const [baseURL, setURL] = useState(
     status?.config.baseURL ??
-      (purpose === "clips"
+      (purpose !== "speech"
         ? "http://localhost:11434"
         : "http://localhost:8080/v1"),
   );
@@ -27,8 +41,7 @@ export function AIProvider({
   const [context, setContext] = useState(status?.config.contextChars ?? 10000);
   const [models, setModels] = useState("");
   const [testing, setTesting] = useState(false);
-  const title =
-    purpose === "clips" ? "Clip suggestions" : "Speech transcription";
+  const { title, permission } = PURPOSES[purpose];
   return (
     <details className="ai-provider" open={!status}>
       <summary>
@@ -54,7 +67,7 @@ export function AIProvider({
         }}
       >
         <div className="studio-form-grid">
-          {purpose === "clips" && (
+          {purpose !== "speech" && (
             <label>
               Provider
               <select
@@ -94,7 +107,7 @@ export function AIProvider({
               disabled={disabled}
               onChange={(e) => setModel(e.target.value)}
               placeholder={
-                purpose === "clips"
+                purpose !== "speech"
                   ? "Your installed model name"
                   : "A model supporting verbose_json timestamps"
               }
@@ -137,9 +150,7 @@ export function AIProvider({
             disabled={disabled}
             onChange={(e) => setAllowed(e.target.checked)}
           />
-          {purpose === "clips"
-            ? "Allow this provider to read the transcript when I request clip suggestions."
-            : "Allow this provider to receive extracted audio when I request transcription."}
+          {permission}
         </label>
         <p className="field-note">
           Only the data described above is shared, when you click the

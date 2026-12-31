@@ -2,7 +2,7 @@
 
 Creator Desk's optimization feed can propose and edit local title, description and tag drafts without YouTube editing permission. A deliberate **Enable approved YouTube updates** action starts a separate Google authorization flow.
 
-**Warning:** Google's `youtube.force-ssl` permission is powerful; it can also allow changes and deletion of videos, comments and captions. This implementation uses it only for the user-initiated video metadata update operation. Refusing this permission leaves read-only recommendations available.
+**Warning:** Google's `youtube.force-ssl` permission is powerful; it can also allow changes and deletion of videos, comments and captions. This implementation uses it only for video metadata updates and [comment replies](COMMENT-REPLIES.md) that you confirm, and for reading comments if YouTube refuses the read-only permission. Refusing this permission leaves read-only recommendations available.
 
 For each video, open its editable draft, edit the fields you want, and **check Approve title change, Approve description change, and/or Approve tags change individually**. All are unchecked by default. Unchecked fields are preserved exactly, even if their draft text has been edited. Select **Review selected changes** to freeze the chosen values and inspect only those exact before/after differences, then explicitly choose **Confirm and update this YouTube video**. No edits run on app launch. Creator Desk checks owner-channel identity, validates field limits, re-reads current metadata, preserves category/language and sends exactly one `videos.update?part=snippet` request. After the request, it re-reads YouTube and shows success only if the selected values match.
 

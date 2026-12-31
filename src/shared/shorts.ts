@@ -34,7 +34,7 @@ export const clip = z
   )
   .refine((v) => v.end - v.start >= 1, "Choose at least one second.");
 export type Clip = z.infer<typeof clip>;
-export const aiPurpose = z.enum(["clips", "speech"]);
+export const aiPurpose = z.enum(["clips", "speech", "replies"]);
 export type AiPurpose = z.infer<typeof aiPurpose>;
 export const endpoint = z
   .string()

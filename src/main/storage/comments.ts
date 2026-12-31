@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { CoreError } from "../../shared/contracts";
 import { inboxEntry, inboxSnapshot, MAX_INBOX_THREADS, type InboxItem, type InboxSnapshot } from "../../shared/comments";
+import { checkSetting, isUnresolved, replyRecord, type ReplyRecord } from "../../shared/comment-replies";
 
 // Every saved setting must stay under the 10,000-character limit that is enforced
 // when the database is opened, backed up or restored. One row per thread keeps a
@@ -10,6 +11,9 @@ const MAX_CHARACTERS = 9500;
 const LEGACY = "comments-inbox:";
 const META = "comment-inbox:";
 const THREAD = "comment-thread:";
+const REPLY = "comment-reply:";
+export const CHECKS = "comment-checks:";
+export const MAX_REPLY_RECORDS = 500;
 const inboxMeta = z.object({
   workspaceId: z.uuid(),
   channelId: inboxSnapshot.shape.channelId,
@@ -58,6 +62,33 @@ export function readInbox(db: DatabaseSync, workspaceId: string): InboxSnapshot 
   return { channelId: meta.channelId, fetchedAt: meta.fetchedAt, complete: meta.complete, items };
 }
 
+/** When this channel's comments were last refreshed, without loading the threads. */
+export function readInboxTime(db: DatabaseSync, workspaceId: string, channelId: string): string | null {
+  const saved = rows(db, `${META}${workspaceId}`)[0];
+  const meta = saved ? parse(inboxMeta, saved.value) : null;
+  return meta?.channelId === channelId ? meta.fetchedAt : null;
+}
+
+/** Local record of reply attempts, newest first. */
+export function readReplies(db: DatabaseSync, workspaceId: string): ReplyRecord[] {
+  const prefix = `${REPLY}${workspaceId}:`;
+  return rows(db, prefix).map(({ key, value }) => {
+    const record = parse(replyRecord, value);
+    if (key !== prefix + record.id) throw invalid();
+    return record;
+  }).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
+}
+export function writeReply(db: DatabaseSync, workspaceId: string, record: ReplyRecord): void {
+  const prefix = `${REPLY}${workspaceId}:`;
+  db.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+    .run(prefix + record.id, JSON.stringify(replyRecord.parse(record)));
+  const saved = db.prepare("SELECT count(*) AS n FROM settings WHERE substr(key,1,?)=?").get(prefix.length, prefix);
+  if (Number(saved?.n) <= MAX_REPLY_RECORDS) return;
+  // Unconfirmed attempts are what prevents a duplicate post, so they are never dropped.
+  for (const old of readReplies(db, workspaceId).slice(MAX_REPLY_RECORDS))
+    if (!isUnresolved(old)) db.prepare("DELETE FROM settings WHERE key=?").run(prefix + old.id);
+}
+
 /** Replaces the workspace's saved inbox. Call inside a transaction. */
 export function writeInbox(db: DatabaseSync, workspaceId: string, value: InboxSnapshot): void {
   const { items, ...meta } = inboxSnapshot.parse(value);
@@ -79,6 +110,15 @@ export function validateComments(db: DatabaseSync, workspaces: { id: string }[])
   }
   for (const { key } of rows(db, THREAD))
     if (!saved.has(key.slice(THREAD.length, THREAD.length + 36))) throw invalid();
+  const replied = new Set(rows(db, REPLY).map(({ key }) => key.slice(REPLY.length, REPLY.length + 36)));
+  for (const id of replied) {
+    if (!known.has(id)) throw invalid();
+    readReplies(db, id);
+  }
+  for (const { key, value } of rows(db, CHECKS)) {
+    const { workspaceId } = parse(checkSetting, value);
+    if (key !== CHECKS + workspaceId || !known.has(workspaceId)) throw invalid();
+  }
 }
 
 /** Versions 0.15.0 to 0.16.1 saved the whole inbox in one setting. Past roughly 40

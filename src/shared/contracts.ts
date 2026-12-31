@@ -87,6 +87,13 @@ export interface DesktopCore {
   getCommentReplies(input: { id: string }): Promise<Result<import("./comments").ThreadReplies>>;
   markComments(input: import("./comments").MarkCommentsInput): Promise<Result<import("./comments").InboxSnapshot>>;
   openComment(input: { id: string }): Promise<Result<null>>;
+  listCommentReplies(): Promise<Result<import("./comment-replies").ReplyRecord[]>>;
+  postCommentReply(input: import("./comment-replies").PostReplyInput): Promise<Result<import("./comment-replies").PostReplyResult>>;
+  checkCommentReply(input: { threadId: string }): Promise<Result<import("./comment-replies").PostReplyResult>>;
+  draftCommentReply(input: import("./comment-replies").DraftReplyInput): Promise<Result<import("./comment-replies").DraftReplyResult>>;
+  cancelCommentDraft(): Promise<Result<null>>;
+  getCommentChecks(): Promise<Result<import("./comment-replies").CommentCheckState>>;
+  setCommentChecks(input: import("./comment-replies").SetChecksInput): Promise<Result<import("./comment-replies").CommentCheckState>>;
   getYouTube(): Promise<Result<YouTubeState>>;
   importYouTubeClient(): Promise<Result<YouTubeState | null>>;
   connectYouTube(): Promise<Result<YouTubeState>>;

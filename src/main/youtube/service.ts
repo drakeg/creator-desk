@@ -8,7 +8,9 @@ import {
 } from "../../shared/youtube";
 import { CredentialVault } from "../credentials";
 import { Store } from "../storage/store";
-import { readInbox, writeInbox } from "../storage/comments";
+import { CHECKS, readInbox, writeInbox } from "../storage/comments";
+import { CommentReplies } from "./comment-replies";
+import { draftReplyInput, type ReplyContext } from "../../shared/comment-replies";
 import {
   authorize as authorizeGoogle,
   desktopClient,
@@ -94,6 +96,7 @@ export class YouTube {
   private errors = new Map<string, string>();
   private editAttempts = new Map<string, AbortController>();
   private editErrors = new Map<string, string>();
+  readonly replies: CommentReplies;
   constructor(
     private store: Store,
     private vault: CredentialVault,
@@ -101,7 +104,14 @@ export class YouTube {
     private transport: Transport = (url, init) => fetch(url, init),
     private authorize: Authorize = authorizeGoogle,
     private appClient: Client | null = null,
-  ) {}
+  ) {
+    this.replies = new CommentReplies(store, {
+      connection: () => this.commentsConnection(),
+      inbox: () => this.commentsInbox(),
+      editToken: (workspace, channelId) => this.editingAccess(workspace, channelId),
+      transport,
+    });
+  }
   private workspace() {
     const id = this.store.state().selectedWorkspaceId;
     if (!id)
@@ -300,11 +310,12 @@ export class YouTube {
     this.editErrors.delete(id);
     this.vault.delete(editKey(id));
     this.vault.delete(key(id));
-    this.store.transaction(() =>
-      this.store.db
-        .prepare("DELETE FROM settings WHERE key=?")
-        .run(cacheKey(id)),
-    );
+    this.store.transaction(() => {
+      const remove = this.store.db.prepare("DELETE FROM settings WHERE key=?");
+      remove.run(cacheKey(id));
+      // Checking comments was a choice made for this connection.
+      remove.run(CHECKS + id);
+    });
     return this.state();
   }
   private async access(id: string, analytics = false) {
@@ -750,7 +761,7 @@ export class YouTube {
   /** Reads consecutive pages of one comments resource, up to a fixed page limit. */
   private async commentPages<T extends { nextPageToken?: string | undefined }>(
     resource: "commentThreads" | "comments", query: Record<string, string>,
-    schema: z.ZodType<T>, limit: number, workspace: string, channelId: string,
+    schema: z.ZodType<T>, limit: number, workspace: string, channelId: string, signal?: AbortSignal,
   ): Promise<{ pages: T[]; complete: boolean }> {
     let token = await this.access(workspace);
     let elevated = false;
@@ -761,7 +772,7 @@ export class YouTube {
       const url = new URL(`https://www.googleapis.com/youtube/v3/${resource}`);
       url.search = new URLSearchParams({ ...query, ...(next ? { pageToken: next } : {}) }).toString();
       const read = () => googleJSON(url.href,
-        { headers: { Authorization: `Bearer ${token}` } }, this.transport);
+        { headers: { Authorization: `Bearer ${token}` }, ...(signal ? { signal } : {}) }, this.transport);
       let raw: unknown;
       try {
         raw = await read();
@@ -789,13 +800,13 @@ export class YouTube {
     return { pages, complete: !next };
   }
 
-  async refreshComments(input: RefreshCommentsInput = { threads: 100 }) {
+  async refreshComments(input: RefreshCommentsInput = { threads: 100 }, signal?: AbortSignal) {
     const { threads } = refreshCommentsInput.parse(input);
     const { workspace, channelId, check } = this.commentsConnection();
     const { pages, complete } = await this.commentPages("commentThreads", {
       part: "snippet,replies", allThreadsRelatedToChannelId: channelId,
       textFormat: "plainText", order: "time", maxResults: "50",
-    }, threadPage, threads / 50, workspace, channelId);
+    }, threadPage, threads / 50, workspace, channelId, signal);
     check();
     return this.store.transaction(() => {
       check();
@@ -837,6 +848,21 @@ export class YouTube {
       return next;
     });
     return { inbox, replies, complete: result.complete };
+  }
+
+  /** Only what an AI provider needs to draft a reply. No names, IDs or credentials. */
+  async replyContext(input: unknown): Promise<{ context: ReplyContext; thread: ThreadReplies | null }> {
+    const { threadId, instructions } = draftReplyInput.parse(input);
+    const item = this.inboxItem(threadId);
+    const thread = item.replyCount > 0 ? await this.commentReplies({ id: threadId }) : null;
+    return { thread, context: {
+      video: this.history()?.uploads?.rows.find(video => video.id === item.videoId)?.title ?? null,
+      comment: item.text,
+      replies: (thread?.replies ?? []).slice(-10).map(reply => ({
+        from: reply.fromChannel ? "channel" as const : "viewer" as const, text: reply.text.slice(0, 500),
+      })),
+      instructions,
+    } };
   }
 
   private inboxItem(id: string) {

@@ -584,6 +584,11 @@ test("synchronizes daily analytics and uploads through the protected main-proces
     safeStorage.decryptString = (value) => value.toString();
     safeStorage.encryptString = (value) => Buffer.from(value);
     let changedTitle = "Fixture upload";
+    const postedReplies: { id: string; snippet: Record<string, unknown> }[] = [];
+    let laterComment = false;
+    Object.assign(globalThis, {
+      fixturePosts: postedReplies, fixtureLaterComment: () => { laterComment = true; },
+    });
     globalThis.fetch = async (raw, init) => {
       const url = new URL(String(raw));
       const channel = "UC1234567890123456789012";
@@ -636,6 +641,11 @@ test("synchronizes daily analytics and uploads through the protected main-proces
               String(row[0]) <= url.searchParams.get("endDate")!,
           ),
         });
+      if (url.href === "http://localhost:11434/api/chat") {
+        if (/Helpful viewer|fixture-editor|fixture-comment/.test(String(init?.body)))
+          throw new Error("AI drafts must not receive names, IDs or credentials");
+        return Response.json({ message: { content: JSON.stringify({ reply: "Drafted: mount it low and fuse it." }) } });
+      }
       if (url.hostname !== "www.googleapis.com")
         throw new Error("Unexpected test endpoint");
       // A second public channel: six comparable uploads, one with ten times the usual views.
@@ -684,11 +694,20 @@ test("synchronizes daily analytics and uploads through the protected main-proces
                 },
           ],
         });
-      if (url.pathname.endsWith("/commentThreads"))
-        return Response.json({ items: [{
+      if (url.pathname.endsWith("/commentThreads")) {
+        const one = url.searchParams.get("id");
+        const later = { id: "fixture-later", snippet: {
+          channelId: channel, videoId: "abcdefghijk", totalReplyCount: 0,
+          topLevelComment: { id: "fixture-later", snippet: {
+            authorDisplayName: "Later viewer", authorChannelId: { value: "UC0000000000000000000000" },
+            textOriginal: "Just found this video!",
+            publishedAt: "2026-11-15T10:00:00Z", updatedAt: "2026-11-15T10:00:00Z",
+          } },
+        } };
+        return Response.json({ items: [...(laterComment ? [later] : []), {
           id: "fixture-thread",
           snippet: {
-            channelId: channel, videoId: "abcdefghijk",
+            channelId: channel, videoId: "abcdefghijk", canReply: true,
             topLevelComment: {
               id: "fixture-comment",
               snippet: {
@@ -699,8 +718,9 @@ test("synchronizes daily analytics and uploads through the protected main-proces
                 updatedAt: "2026-11-14T10:00:00Z",
               },
             },
-            totalReplyCount: 0,
+            totalReplyCount: postedReplies.length,
           },
+          ...(postedReplies.length && !one ? { replies: { comments: postedReplies } } : {}),
         }, {
           id: "fixture-long-thread",
           snippet: {
@@ -715,7 +735,23 @@ test("synchronizes daily analytics and uploads through the protected main-proces
               },
             },
           },
-        }] });
+        }].filter((thread) => !one || thread.id === one) });
+      }
+      if (url.pathname.endsWith("/comments") && init?.method === "POST") {
+        if ((init.headers as Record<string, string>).Authorization !== "Bearer fixture-editor")
+          throw new Error("Posting must use the separate permission");
+        const { snippet } = JSON.parse(String(init.body));
+        const now = new Date().toISOString();
+        const reply = { id: `fixture-comment.${postedReplies.length + 1}`, snippet: {
+          ...snippet, authorDisplayName: "Fixture channel", authorChannelId: { value: channel },
+          publishedAt: now, updatedAt: now,
+        } };
+        postedReplies.push(reply);
+        return Response.json(reply);
+      }
+      if (url.pathname.endsWith("/comments") &&
+          (url.searchParams.has("id") || url.searchParams.get("parentId") === "fixture-comment"))
+        return Response.json({ items: postedReplies });
       if (url.pathname.endsWith("/comments")) {
         if (url.searchParams.get("parentId") !== "fixture-long-comment")
           throw new Error("Replies must target the selected comment");
@@ -895,9 +931,9 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await expect(curious.getByText("Fixture channel (your channel)")).toBeVisible();
   await expect(curious.getByText(/Channel replied/)).toBeVisible();
   await page.screenshot({ path: "test-results/comments-inbox.png", fullPage: true });
-  await inbox.getByLabel("Video").selectOption("zzzzzzzzzzz");
+  await inbox.getByRole("combobox", { name: "Video" }).selectOption("zzzzzzzzzzz");
   await expect(helpful).toHaveCount(0);
-  await inbox.getByLabel("Video").selectOption("");
+  await inbox.getByRole("combobox", { name: "Video" }).selectOption("");
   await inbox.getByRole("button", { name: "Mark all 2 matching as reviewed" }).click();
   await expect(inbox.getByText("2 comments marked reviewed.")).toBeVisible();
   await expect(curious).toHaveCount(0);
@@ -917,6 +953,60 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await expect(inbox.getByRole("heading", { name: "Helpful viewer" })).toBeVisible();
   await inbox.getByLabel("Order").selectOption("recent");
   await expect(inbox.getByRole("heading", { name: "Helpful viewer" })).toBeVisible();
+  // Draft, edit, review, post and read back one reply. Nothing is sent before the final step.
+  const posts = () => app.evaluate(() =>
+    (globalThis as unknown as { fixturePosts: { snippet: { textOriginal: string; parentId: string } }[] }).fixturePosts
+      .map(({ snippet }) => ({ text: snippet.textOriginal, parent: snippet.parentId })));
+  await inbox.getByText(/^Posting replies/).click();
+  await expect(inbox.getByText(/Posting is allowed for Fixture channel/)).toBeVisible();
+  await inbox.getByLabel("Model").fill("fixture-model");
+  await inbox.getByLabel(/Allow this provider to read a comment/).check();
+  await inbox.getByRole("button", { name: "Save reply drafts provider" }).click();
+  await helpful.getByRole("button", { name: "Write a reply" }).click();
+  await expect(helpful.getByRole("button", { name: "Review reply" })).toBeDisabled();
+  await helpful.getByRole("button", { name: "Draft with AI" }).click();
+  const replyBox = helpful.getByLabel("Your reply to Helpful viewer");
+  await expect(replyBox).toHaveValue("Drafted: mount it low and fuse it.");
+  await replyBox.fill("Mount it low, fuse it, and watch the full guide.");
+  await page.screenshot({ path: "test-results/reply-editor.png", fullPage: true });
+  await helpful.getByRole("button", { name: "Review reply" }).click();
+  const replyReview = helpful.getByRole("dialog", { name: "Review reply before posting" });
+  for (const text of ["Fixture channel", "Can you explain the battery installation?", "Mount it low, fuse it, and watch the full guide."])
+    await expect(replyReview.getByText(text, { exact: true })).toBeVisible();
+  await replyReview.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/reply-review.png" });
+  expect(await posts()).toEqual([]);
+  await replyReview.getByRole("button", { name: "Keep editing" }).click();
+  await expect(replyBox).toHaveValue("Mount it low, fuse it, and watch the full guide.");
+  await helpful.getByRole("button", { name: "Review reply" }).click();
+  await replyReview.getByRole("button", { name: "Confirm and post this reply" }).click();
+  await expect(inbox.getByText("Your reply is on YouTube.")).toBeVisible();
+  expect(await posts()).toEqual([{ text: "Mount it low, fuse it, and watch the full guide.", parent: "fixture-comment" }]);
+  await inbox.getByLabel("Show").selectOption("responded");
+  await expect(helpful.getByText("Posted and confirmed on YouTube")).toBeVisible();
+  // Opt-in checks: off by default, then a later check brings in a new comment by itself.
+  await expect(inbox.getByLabel("Check for new comments")).toHaveValue("");
+  await inbox.getByLabel("Search loaded comments").fill("");
+  await inbox.getByLabel("Show").selectOption("new");
+  await app.evaluate(() => {
+    (globalThis as unknown as { fixtureLaterComment: () => void }).fixtureLaterComment();
+    const real = Date.now.bind(Date);
+    Object.assign(globalThis, { fixtureRealNow: real });
+    Date.now = () => real() + 16 * 60_000;
+  });
+  await inbox.getByLabel("Check for new comments").selectOption("15");
+  await expect(inbox.getByRole("article", { name: "Comment by Later viewer" })).toBeVisible();
+  await expect(helpful).toHaveCount(0);
+  await app.evaluate(() => {
+    Date.now = (globalThis as unknown as { fixtureRealNow: () => number }).fixtureRealNow;
+  });
+  await expect(inbox.getByText(/Next check around/)).toBeVisible();
+  await page.screenshot({ path: "test-results/comment-checks.png" });
+  await page.evaluate(() => document.documentElement.setAttribute("data-appearance", "dark"));
+  await page.screenshot({ path: "test-results/comment-checks-dark.png" });
+  await page.evaluate(() => document.documentElement.removeAttribute("data-appearance"));
+  await inbox.getByLabel("Check for new comments").selectOption("");
+  await expect(inbox.getByText(/Next check around/)).toHaveCount(0);
   await page.getByRole("button", { name: "Studio", exact: true }).click();
   const ownVideos = page.getByRole("region", { name: "Your channel videos" });
   await expect(ownVideos.getByRole("option", { name: /Fixture upload/ })).toHaveCount(1);
