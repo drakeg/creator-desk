@@ -2034,3 +2034,28 @@ dialog {
 .comment-replies ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .comment-replies small { margin-left: 8px; color: var(--muted); }
 .comment-replies li p { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* Comment replies: editor, final review and opt-in checks. */
+.research-result .youtube-actions { flex-wrap: wrap; gap: 10px; }
+.comment-checks .youtube-actions { align-items: center; flex-wrap: wrap; gap: 10px; }
+.comment-checks select {
+  min-width: min(100%, 220px); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 10px;
+  background: var(--surface); color: var(--ink);
+}
+.reply-settings { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.reply-settings > summary { cursor: pointer; font-weight: 600; }
+.reply-settings .ai-provider { margin-top: 14px; }
+.reply-editor { display: grid; gap: 12px; margin-top: 12px; }
+.reply-editor label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.reply-editor textarea, .reply-editor input {
+  width: 100%; min-width: 0; padding: 10px; font: inherit; font-size: 14px; font-weight: 400;
+  color: var(--ink); background: var(--canvas); border: 1px solid var(--line); border-radius: 8px;
+}
+.reply-editor textarea { resize: vertical; }
+.reply-draft { display: grid; gap: 10px; }
+.reply-draft .field-note { margin: 0; }
+.reply-review { display: grid; gap: 4px; margin: 0; }
+.reply-review dt { color: var(--muted); font-size: 13px; margin-top: 8px; }
+.reply-review dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.reply-exact { padding: 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); }

@@ -160,7 +160,8 @@ export function parseThreads(
     // A changed top-level comment or newly recorded reply deserves review again.
     const updatedAt = [top.snippet.updatedAt, ...replies.map(r => r.snippet.updatedAt)]
       .sort().at(-1) ?? top.snippet.updatedAt;
-    const changed = !previousItem || previousItem.updatedAt !== updatedAt ||
+    // An older time means YouTube returned a different sample of replies, not news.
+    const changed = !previousItem || Date.parse(updatedAt) > Date.parse(previousItem.updatedAt) ||
       previousItem.replyCount !== thread.snippet.totalReplyCount;
     // Keep an answer established by reading the replies until the thread changes.
     const verified = response === "unknown" && !changed && previousItem.response !== "unknown"
@@ -169,7 +170,7 @@ export function parseThreads(
       id: thread.id, commentId: top.id, videoId: thread.snippet.videoId ?? null,
       author: top.snippet.authorDisplayName,
       text: (top.snippet.textOriginal ?? top.snippet.textDisplay ?? "").slice(0, 3000),
-      publishedAt: top.snippet.publishedAt, updatedAt,
+      publishedAt: top.snippet.publishedAt, updatedAt: changed ? updatedAt : previousItem.updatedAt,
       response: verified?.response ?? response, replyCount: thread.snippet.totalReplyCount,
       unread: changed || previousItem.unread,
       checkedAt: fetchedAt,

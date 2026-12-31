@@ -100,10 +100,17 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 - Add local search across author, text and video ID and an explicit attention-first or recent sort for the already loaded inbox; no new API requests or automatic replies (current PR).
 - [PR #128](https://github.com/drakeg/creator-desk/pull/128) merged with improved Google denial diagnostics and guarded use of previously authorized channel access. Real-channel success is not verified.
 
+## Comment replies and checks — in review
+
+- Write a reply in the inbox, optionally drafted by a chosen AI provider (Ollama or compatible) under its own permission ([#49](https://github.com/drakeg/creator-desk/issues/49)).
+- Post one reviewed reply at a time using the separate Google editing permission. Recheck the comment first, record every attempt, never resend an uncertain post, and read the result back.
+- Check for new comments every 15 minutes to 3 hours while the app is open, off by default, with backoff and quota waits ([#48](https://github.com/drakeg/creator-desk/issues/48)).
+- Tell an empty inbox apart from conversations YouTube no longer returns.
+- Tested with synthetic YouTube responses only. Posting from a live channel still needs owner acceptance.
+
 ## Following Sprint — Comments and Shorts time savings
 
 - Improve unanswered/new comments triage without mislabeling incomplete YouTube reply data.
-- Explore creator-approved response drafts only; no unreviewed posting.
 - Shorten the path from a creator's **own** uploaded video/local media to usable Shorts while respecting YouTube media access constraints.
 - Test offline/failure handling, privacy, cancellation and cross-platform packaging.
 

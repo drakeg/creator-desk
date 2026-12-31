@@ -41,6 +41,8 @@ import { registerShorts } from "./shorts/ipc";
 import { loadAppClient } from "./youtube/app-client";
 import { googleSetupURL, openGoogleSetupInput } from "./youtube/setup-links";
 import { YouTube } from "./youtube/service";
+import { CommentChecks } from "./youtube/comment-checks";
+import { draftReplyInput, postReplyInput, setChecksInput, threadInput } from "../shared/comment-replies";
 import { Store } from "./storage/store";
 import { Backups } from "./storage/backups";
 import { Reports } from "./imports/reports";
@@ -84,6 +86,8 @@ let store: Store;
 let backups: Backups;
 let reports: Reports;
 let youtube: YouTube;
+let checks: CommentChecks;
+let replyDraft: AbortController | null = null;
 let shorts: Shorts;
 const rendererPath = join(__dirname, "../renderer/index.html");
 const rendererURL = pathToFileURL(rendererPath).href;
@@ -118,6 +122,12 @@ function handle(
     operations = next;
     return next;
   });
+}
+/** Stops work that is not part of the operation queue or that the creator is not waiting for. */
+function cancelBackground() {
+  youtube.cancelAll();
+  checks.cancel();
+  replyDraft?.abort();
 }
 /** Cancellation bypasses the operation queue so it can interrupt an active fetch. */
 function handleImmediate(
@@ -218,6 +228,31 @@ function configureIPC() {
     youtube.refreshComments(refreshCommentsInput.parse(input)));
   handle("getCommentReplies", commentIdInput, (input) => youtube.commentReplies(input));
   handle("markComments", markCommentsInput, (input) => youtube.markComments(input));
+  handle("listCommentReplies", z.undefined(), () => youtube.replies.list());
+  handle("postCommentReply", postReplyInput, (input) => youtube.replies.post(input));
+  handle("checkCommentReply", threadInput, (input) => youtube.replies.check(input));
+  // A local model can take minutes, so drafting must not hold up the rest of the app.
+  handleImmediate("draftCommentReply", draftReplyInput, async (input) => {
+    if (replyDraft) throw new CoreError("INVALID_INPUT", "A reply is already being drafted.");
+    const controller = new AbortController();
+    replyDraft = controller;
+    try {
+      const { context, thread } = await youtube.replyContext(input);
+      return { text: await shorts.ai.draftReply(context, controller.signal), thread };
+    } finally {
+      replyDraft = null;
+    }
+  });
+  handleImmediate("cancelCommentDraft", z.undefined(), () => {
+    replyDraft?.abort();
+    return null;
+  });
+  handleImmediate("getCommentChecks", z.undefined(), () => checks.state());
+  handle("setCommentChecks", setChecksInput, (input) => {
+    const result = checks.set(input);
+    void checks.tick().catch(() => {});
+    return result;
+  });
   handle("openComment", commentIdInput, async (input) => {
     await shell.openExternal(youtube.commentURL(input));
     return null;
@@ -330,7 +365,7 @@ function configureIPC() {
   handle("confirmRestore", restoreInput, async (input) => {
     const { previewId } = restoreInput.parse(input);
     reports.cancel();
-    youtube.cancelAll();
+    cancelBackground();
     await shorts.close();
     shorts.reset();
     const state = await backups.restore(previewId);
@@ -377,7 +412,7 @@ function openWindow() {
     event.preventDefault();
     if (closing) return;
     closing = true;
-    youtube.cancelAll();
+    cancelBackground();
     void operations.finally(async () => {
       await shorts.close();
       try {
@@ -430,6 +465,17 @@ else {
         undefined,
         loadAppClient(join(__dirname, "google-client.json")),
       );
+      checks = new CommentChecks(store, youtube, (operation) => {
+        const next = operations.then(async () => {
+          if (!closing) await operation();
+        });
+        operations = next.catch(() => {});
+        return next;
+      });
+      // Checks stop with the app. There is no background service.
+      setInterval(() => {
+        if (!closing) void checks.tick().catch(() => {});
+      }, 30_000);
       shorts = new Shorts(store, new AI(store, vault));
       protocol.handle("creator-media", (request) => shorts.response(request));
       nativeTheme.themeSource = store.state().appearance;

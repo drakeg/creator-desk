@@ -9,7 +9,7 @@
 <!-- badges:end -->
 
 
-An installable desktop app for synchronizing YouTube channel history, importing supplemental analytics, and creating Shorts. macOS, Windows, and Debian/Ubuntu Linux builds are supported. Research, proactive Optimize, and a read-only comments inbox are available. Per-field selective approval of YouTube title/description/tag edits is supported behind optional Google editing permission. Audience breakdowns, a public competitor watchlist and a local idea board are included.
+An installable desktop app for synchronizing YouTube channel history, importing supplemental analytics, and creating Shorts. macOS, Windows, and Debian/Ubuntu Linux builds are supported. Research, proactive Optimize, and a comments inbox with individually confirmed replies are available. Per-field selective approval of YouTube title/description/tag edits is supported behind optional Google editing permission. Audience breakdowns, a public competitor watchlist and a local idea board are included.
 
 ## Try new features sooner
 
@@ -17,7 +17,7 @@ Each feature PR produces macOS, Windows and Linux installer artifacts in its Git
 
 **Dashboard → Audience** shows countries, devices, subscription status and age/gender for a date range you choose. **Competitors** watches up to 15 public channels and compares each recent upload with that channel's own typical views. **Projects** keeps video ideas with their hook, angle, checklist and research sources, and is included in backups.
 
-The current GUI includes **Research** (real topic discovery), **Optimize** (automatic thumbnail-first recommendations for your own uploads, plus individually approved YouTube metadata edits when separately authorized), and **Comments** (read-only triage of up to 500 recent threads, with full replies on request, video and date filters, and bulk review with undo). See [Google editing permission and review safeguards](docs/YOUTUBE-EDITING.md) before enabling video writes. Deeper AI-backed recommendations, posting replies and comment history beyond 500 threads remain in the backlog.
+The current GUI includes **Research** (real topic discovery), **Optimize** (automatic thumbnail-first recommendations for your own uploads, plus individually approved YouTube metadata edits when separately authorized), and **Comments** (triage of up to 500 recent threads with filters and bulk review, optional checks while the app is open, and replies you write or draft with your own AI provider and confirm one at a time). See [replying to comments](docs/COMMENT-REPLIES.md). See [Google editing permission and review safeguards](docs/YOUTUBE-EDITING.md) before enabling video writes. Deeper AI-backed recommendations and comment history beyond 500 threads remain in the backlog.
 
 ## Create Shorts
 
