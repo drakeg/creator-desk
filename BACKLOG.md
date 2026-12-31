@@ -5,6 +5,7 @@ This is a short, human-readable prioritization view. [GitHub Issues](https://git
 | Priority | Outcome / problem | State and link | Customer value / acceptance |
 | --- | --- | --- | --- |
 | P0 | Diagnose comment refresh API denials without guessing the cause | [PR #128](https://github.com/drakeg/creator-desk/pull/128) merged; live Google-account reproduction pending | Show safe, reason-specific 403 guidance for permissions, quota, disabled API and disabled comments; preserve cached inbox |
+| P0 | App could not reopen or back up after saving about 40 or more comments | Fix in review, for v0.17.0; affects v0.15.0–v0.16.1 | One saved row per thread; stuck databases recover on the next start with nothing lost |
 | P0 | Trustworthy CI and dependency risk | [#105](https://github.com/drakeg/creator-desk/issues/105), all known findings fixed December 31, 2026; see [audit review](docs/DEPENDENCY-MAINTENANCE.md) | High-severity audit gate active; remove the glob override when `@electron/asar` supports glob 15 |
 | P0 | Verified README and central standards adoption | [PR #104](https://github.com/drakeg/creator-desk/pull/104), in review | Live badges and code-backed versions; docs/validation/agent rules |
 | P0 | Apply **only** owner-selected YouTube metadata changes | [#89](https://github.com/drakeg/creator-desk/issues/89), merged implementation, acceptance still open | Per-field selection, fresh remote check, audit, no speculative writes |

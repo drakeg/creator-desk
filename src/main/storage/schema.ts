@@ -1,3 +1,4 @@
+import { validateComments } from "./comments";
 import { reachSetup } from "../../shared/reach";
 import { validateReachCache } from "../youtube/reach-cache";
 import { validateRetentionCache } from "../youtube/retention-cache";
@@ -130,6 +131,7 @@ export function checkDatabase(db: DatabaseSync) {
   validateAudienceCache(db, workspaces);
   validateIdeas(db, workspaces);
   validateCompetitors(db, workspaces);
+  validateComments(db, workspaces);
   if (version === 2) {
     const records = db
       .prepare(

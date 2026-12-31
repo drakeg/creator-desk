@@ -8,6 +8,7 @@ import {
 } from "../../shared/youtube";
 import { CredentialVault } from "../credentials";
 import { Store } from "../storage/store";
+import { readInbox, writeInbox } from "../storage/comments";
 import {
   authorize as authorizeGoogle,
   desktopClient,
@@ -720,17 +721,13 @@ export class YouTube {
       tags: confirmed.snippet.tags ?? [], fetchedAt: new Date().toISOString(),
     });
   }
-  private commentsKey(id: string) { return `comments-inbox:${id}`; }
-
   commentsInbox() {
     const workspace = this.workspace();
     const state = this.state();
     if (!state.connected || !state.snapshot)
       throw new CoreError("INVALID_INPUT", "Connect and sync your channel to see its comments.");
-    const raw = this.store.setting<unknown>(this.commentsKey(workspace), null);
-    if (raw === null) return null;
-    const snapshot = inboxSnapshot.parse(raw);
-    return snapshot.channelId === state.snapshot.id ? snapshot : null;
+    const snapshot = readInbox(this.store.db, workspace);
+    return snapshot?.channelId === state.snapshot.id ? snapshot : null;
   }
 
   async refreshComments() {
@@ -789,8 +786,7 @@ export class YouTube {
     this.store.transaction(() => {
       if (this.workspace() !== workspace || this.state().snapshot?.id !== channelId)
         throw new CoreError("CANCELLED", "Channel changed. Existing comment history was preserved.");
-      this.store.db.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
-        .run(this.commentsKey(workspace), JSON.stringify(result));
+      writeInbox(this.store.db, workspace, result);
     });
     return result;
   }
@@ -808,8 +804,7 @@ export class YouTube {
     this.store.transaction(() => {
       if (this.workspace() !== workspace || this.state().snapshot?.id !== snapshot.channelId)
         throw new CoreError("CANCELLED", "Channel changed. No comments were updated.");
-      this.store.db.prepare("UPDATE settings SET value=? WHERE key=?")
-        .run(JSON.stringify(next), this.commentsKey(workspace));
+      writeInbox(this.store.db, workspace, next);
     });
     return next;
   }

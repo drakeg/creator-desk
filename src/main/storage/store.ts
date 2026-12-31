@@ -18,6 +18,7 @@ import {
 
 export { checkDatabase, SCHEMA_VERSION } from "./schema";
 import { checkDatabase, SCHEMA_VERSION, CREATE_REPORTS } from "./schema";
+import { migrateLegacyInbox } from "./comments";
 import { migrateV1 } from "./migrations";
 import { savedOptimizationDraft, type SavedOptimizationDraft } from "../../shared/optimization";
 const workspaceSchema = z.object({
@@ -64,6 +65,7 @@ export class Store {
           CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT; ${CREATE_REPORTS} PRAGMA user_version=2; COMMIT;`);
       }
       if (version === 1) migrateV1(this.db, this.root, this.beforeMigration);
+      migrateLegacyInbox(this.db);
       checkDatabase(this.db);
       this.db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
       chmodSync(this.path, 0o600);
