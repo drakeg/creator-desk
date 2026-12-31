@@ -82,6 +82,8 @@ export function writeReply(db: DatabaseSync, workspaceId: string, record: ReplyR
   const prefix = `${REPLY}${workspaceId}:`;
   db.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
     .run(prefix + record.id, JSON.stringify(replyRecord.parse(record)));
+  const saved = db.prepare("SELECT count(*) AS n FROM settings WHERE substr(key,1,?)=?").get(prefix.length, prefix);
+  if (Number(saved?.n) <= MAX_REPLY_RECORDS) return;
   // Unconfirmed attempts are what prevents a duplicate post, so they are never dropped.
   for (const old of readReplies(db, workspaceId).slice(MAX_REPLY_RECORDS))
     if (!isUnresolved(old)) db.prepare("DELETE FROM settings WHERE key=?").run(prefix + old.id);
