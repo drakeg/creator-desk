@@ -39,11 +39,12 @@ export const inboxEntry = z.object({
   replyCount: z.number().int().nonnegative(),
   unread: z.boolean(),
 }).strict();
+export const MAX_INBOX_THREADS = 100;
 export const inboxSnapshot = z.object({
   channelId,
   fetchedAt: timestamp,
   complete: z.boolean(),
-  items: z.array(inboxEntry).max(100),
+  items: z.array(inboxEntry).max(MAX_INBOX_THREADS),
 }).strict();
 export type InboxSnapshot = z.infer<typeof inboxSnapshot>;
 export const readCommentInput = z.object({ id: commentId }).strict();
