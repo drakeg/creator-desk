@@ -5,13 +5,17 @@ on:
   workflow_run:
     workflows: ["Desktop releases"]
     types: [completed]
+  # GitHub sends no event for runs that its own token started, which includes the
+  # main-branch build after an automatic merge. Check for those on a schedule.
+  schedule:
+    - cron: "17,47 * * * *"
 
 permissions:
   actions: write
 
 jobs:
   retry:
-    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    if: github.event_name == 'schedule' || (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4)
     runs-on: ubuntu-26.04
     steps:
       - name: Re-run jobs GitHub never started
@@ -22,6 +26,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ -z "$RUN_ID" ]]; then
+            # Only the newest main build matters; an older one has been superseded.
+            RUN_ID=$(gh api "repos/$REPO/actions/workflows/releases.yml/runs?branch=main&per_page=1" --jq '
+              .workflow_runs[0] | select(.status == "completed" and .conclusion == "failure" and .run_attempt < 4) | .id')
+            [[ -n "$RUN_ID" ]] || { echo "The newest main build does not need a retry."; exit 0; }
+          fi
           jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100")
           if jq -e '
             [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")] |
