@@ -83,8 +83,10 @@ export interface DesktopCore {
   saveOptimizationDraft(input: import("./optimization").SaveOptimizationDraftRequest): Promise<Result<null>>;
   removeOptimizationDraft(input: import("./optimization").SavedOptimizationDraftRequest): Promise<Result<null>>;
   getCommentsInbox(): Promise<Result<import("./comments").InboxSnapshot | null>>;
-  refreshComments(): Promise<Result<import("./comments").InboxSnapshot>>;
-  markCommentRead(input: { id: string }): Promise<Result<import("./comments").InboxSnapshot>>;
+  refreshComments(input: import("./comments").RefreshCommentsInput): Promise<Result<import("./comments").InboxSnapshot>>;
+  getCommentReplies(input: { id: string }): Promise<Result<import("./comments").ThreadReplies>>;
+  markComments(input: import("./comments").MarkCommentsInput): Promise<Result<import("./comments").InboxSnapshot>>;
+  openComment(input: { id: string }): Promise<Result<null>>;
   getYouTube(): Promise<Result<YouTubeState>>;
   importYouTubeClient(): Promise<Result<YouTubeState | null>>;
   connectYouTube(): Promise<Result<YouTubeState>>;

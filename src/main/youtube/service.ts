@@ -38,7 +38,10 @@ import { dailySyncInput, type DailySyncInput } from "../../shared/youtube";
 import { GoogleError, googleJSON, type Transport } from "./http";
 import { researchInput, searchResponse, videosResponse, combineResearchResults } from "../../shared/research";
 import { optimizationRequest, optimizationResult, approvedMetadataUpdate } from "../../shared/optimization";
-import { inboxSnapshot, readCommentInput, threadPage, parseThreads } from "../../shared/comments";
+import {
+  commentIdInput, inboxSnapshot, markCommentsInput, parseReplies, parseThreads, refreshCommentsInput,
+  replyPage, threadPage, type RefreshCommentsInput, type ThreadReplies,
+} from "../../shared/comments";
 const CLIENT = "youtube-client";
 const key = (id: string) => `youtube-${id}`;
 const editKey = (id: string) => `youtube-edit-${id}`;
@@ -730,32 +733,38 @@ export class YouTube {
     return snapshot?.channelId === state.snapshot.id ? snapshot : null;
   }
 
-  async refreshComments() {
+  private commentsConnection() {
     const workspace = this.workspace();
-    const connection = this.state();
-    if (!connection.connected || !connection.snapshot)
+    const state = this.state();
+    if (!state.connected || !state.snapshot)
       throw new CoreError("INVALID_INPUT", "Connect and sync your own channel first.");
-    const channelId = connection.snapshot.id;
-    const previous = this.commentsInbox();
-    const token = await this.access(workspace);
-    const pages = [];
+    const channelId = state.snapshot.id;
+    const check = () => {
+      const now = this.state();
+      if (this.workspace() !== workspace || !now.connected || now.snapshot?.id !== channelId)
+        throw new CoreError("CANCELLED", "Channel changed. Existing comment history was preserved.");
+    };
+    return { workspace, channelId, check };
+  }
+
+  /** Reads consecutive pages of one comments resource, up to a fixed page limit. */
+  private async commentPages<T extends { nextPageToken?: string | undefined }>(
+    resource: "commentThreads" | "comments", query: Record<string, string>,
+    schema: z.ZodType<T>, limit: number, workspace: string, channelId: string,
+  ): Promise<{ pages: T[]; complete: boolean }> {
+    let token = await this.access(workspace);
+    let elevated = false;
+    const pages: T[] = [];
     const seenTokens = new Set<string>();
     let next: string | undefined;
-    let complete = true;
-    // First two pages (at most 100 threads) are a deliberately bounded snapshot.
-    for (let page = 0; page < 2; page++) {
-      const url = new URL("https://www.googleapis.com/youtube/v3/commentThreads");
-      url.search = new URLSearchParams({
-        part: "snippet,replies",
-        allThreadsRelatedToChannelId: channelId,
-        textFormat: "plainText",
-        order: "time", maxResults: "50",
-        ...(next ? { pageToken: next } : {}),
-      }).toString();
+    do {
+      const url = new URL(`https://www.googleapis.com/youtube/v3/${resource}`);
+      url.search = new URLSearchParams({ ...query, ...(next ? { pageToken: next } : {}) }).toString();
+      const read = () => googleJSON(url.href,
+        { headers: { Authorization: `Bearer ${token}` } }, this.transport);
       let raw: unknown;
       try {
-        raw = await googleJSON(url.href,
-          { headers: { Authorization: `Bearer ${token}` } }, this.transport);
+        raw = await read();
       } catch (error) {
         // Only retry a denied read if the owner already opted in to the
         // separate, broader editing grant for this very channel. Never
@@ -763,50 +772,103 @@ export class YouTube {
         const denied = error instanceof GoogleError && error.status === 403 &&
           ["forbidden", "insufficientpermissions", "permission_denied"]
             .includes(error.reason.toLowerCase());
-        if (!denied || !this.vault.has(editKey(workspace))) throw error;
-        const alternate = await this.editingAccess(workspace, channelId);
-        raw = await googleJSON(url.href,
-          { headers: { Authorization: `Bearer ${alternate}` } }, this.transport);
+        if (!denied || elevated || !this.vault.has(editKey(workspace))) throw error;
+        token = await this.editingAccess(workspace, channelId);
+        elevated = true;
+        raw = await read();
       }
-      const response = threadPage.safeParse(raw);
+      const response = schema.safeParse(raw);
       if (!response.success)
         throw new CoreError("REMOTE_ERROR", "YouTube returned invalid comment data. Your inbox was preserved.");
       pages.push(response.data);
       next = response.data.nextPageToken;
-      if (!next) break;
-      if (seenTokens.has(next))
+      if (next && seenTokens.has(next))
         throw new CoreError("REMOTE_ERROR", "YouTube repeated a comments page. Your inbox was preserved.");
-      seenTokens.add(next);
-      if (page === 1) complete = false;
-    }
-    if (this.workspace() !== workspace || !this.state().connected ||
-        this.state().snapshot?.id !== channelId)
-      throw new CoreError("CANCELLED", "Channel changed. Existing comment history was preserved.");
-    const result = parseThreads(pages, channelId, previous, complete, new Date().toISOString());
-    this.store.transaction(() => {
-      if (this.workspace() !== workspace || this.state().snapshot?.id !== channelId)
-        throw new CoreError("CANCELLED", "Channel changed. Existing comment history was preserved.");
-      writeInbox(this.store.db, workspace, result);
-    });
-    return result;
+      if (next) seenTokens.add(next);
+    } while (next && pages.length < limit);
+    return { pages, complete: !next };
   }
 
-  markCommentRead(input: unknown) {
-    const { id } = readCommentInput.parse(input);
-    const snapshot = this.commentsInbox();
-    if (!snapshot || !snapshot.items.some(item => item.id === id))
-      throw new CoreError("NOT_FOUND", "That comment isn't in this channel's inbox.");
-    const next = inboxSnapshot.parse({
-      ...snapshot, items: snapshot.items.map(item => item.id === id
-        ? { ...item, unread: false } : item),
+  async refreshComments(input: RefreshCommentsInput = { threads: 100 }) {
+    const { threads } = refreshCommentsInput.parse(input);
+    const { workspace, channelId, check } = this.commentsConnection();
+    const { pages, complete } = await this.commentPages("commentThreads", {
+      part: "snippet,replies", allThreadsRelatedToChannelId: channelId,
+      textFormat: "plainText", order: "time", maxResults: "50",
+    }, threadPage, threads / 50, workspace, channelId);
+    check();
+    return this.store.transaction(() => {
+      check();
+      // Read here, not before the download, so reviews made meanwhile are kept.
+      const result = parseThreads(pages, channelId, this.commentsInbox(), complete, new Date().toISOString());
+      writeInbox(this.store.db, workspace, result);
+      return result;
     });
-    const workspace = this.workspace();
-    this.store.transaction(() => {
-      if (this.workspace() !== workspace || this.state().snapshot?.id !== snapshot.channelId)
-        throw new CoreError("CANCELLED", "Channel changed. No comments were updated.");
+  }
+
+  /** Reads every reply in one saved thread, up to 500. Nothing is posted. */
+  async commentReplies(input: unknown): Promise<ThreadReplies> {
+    const { id } = commentIdInput.parse(input);
+    const { workspace, channelId, check } = this.commentsConnection();
+    const before = this.inboxItem(id);
+    let result;
+    try {
+      result = await this.commentPages("comments", {
+        part: "snippet", parentId: before.commentId, textFormat: "plainText", maxResults: "100",
+      }, replyPage, 5, workspace, channelId);
+    } catch (error) {
+      if (error instanceof GoogleError && error.status === 404)
+        throw new CoreError("NOT_FOUND", "YouTube no longer has this conversation. Refresh comments to update your inbox.");
+      throw error;
+    }
+    check();
+    const { replies, response } = parseReplies(result.pages, channelId, result.complete);
+    const inbox = this.store.transaction(() => {
+      check();
+      const current = this.inboxItem(id);
+      // A refresh that finished meanwhile may describe a newer conversation.
+      if (current.updatedAt !== before.updatedAt || current.replyCount !== before.replyCount)
+        throw new CoreError("CANCELLED", "This conversation changed while its replies loaded. Try again.");
+      const snapshot = this.commentsInbox()!;
+      const next = inboxSnapshot.parse({ ...snapshot, items: snapshot.items.map(item => item.id === id
+        ? { ...item, response, ...(!result.complete ? {} : { repliesCheckedAt: new Date().toISOString() }) }
+        : item) });
       writeInbox(this.store.db, workspace, next);
+      return next;
     });
-    return next;
+    return { inbox, replies, complete: result.complete };
+  }
+
+  private inboxItem(id: string) {
+    const item = this.commentsInbox()?.items.find(entry => entry.id === id);
+    if (!item) throw new CoreError("NOT_FOUND", "That comment isn't in this channel's inbox.");
+    return item;
+  }
+
+  /** Link to the exact comment, built only from a saved inbox entry. */
+  commentURL(input: unknown): string {
+    const item = this.inboxItem(commentIdInput.parse(input).id);
+    if (!item.videoId)
+      throw new CoreError("INVALID_INPUT", "This comment isn't attached to a video.");
+    const url = new URL("https://www.youtube.com/watch");
+    url.search = new URLSearchParams({ v: item.videoId, lc: item.commentId }).toString();
+    return url.href;
+  }
+
+  markComments(input: unknown) {
+    const { ids, unread } = markCommentsInput.parse(input);
+    const { workspace } = this.commentsConnection();
+    return this.store.transaction(() => {
+      const chosen = new Set(ids);
+      const snapshot = this.commentsInbox();
+      const known = new Set(snapshot?.items.map(item => item.id));
+      if (!snapshot || ids.some(id => !known.has(id)))
+        throw new CoreError("NOT_FOUND", "That comment isn't in this channel's inbox.");
+      const next = inboxSnapshot.parse({ ...snapshot, items: snapshot.items.map(item =>
+        chosen.has(item.id) ? { ...item, unread } : item) });
+      writeInbox(this.store.db, workspace, next);
+      return next;
+    });
   }
 
   async syncUploads() {
