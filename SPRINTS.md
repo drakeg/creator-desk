@@ -23,6 +23,14 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
+## Comments inbox increment (in review, after v0.17.0)
+
+- **Full replies ([#84](https://github.com/drakeg/creator-desk/issues/84), [#48](https://github.com/drakeg/creator-desk/issues/48)):** **Show all replies** reads up to 500 replies for one thread and settles an unknown response status. The answer is kept until the conversation changes.
+- **History:** a refresh can load the newest 100, 300 or 500 threads. A shorter refresh keeps older saved threads and labels them as not rechecked.
+- **Triage:** filter by video or last activity, search video titles, mark all matching comments reviewed, undo, and open the exact comment on YouTube.
+- **Boundaries:** read-only, user-triggered, existing permissions only. Replies are shown but not saved. Posting replies stays in [#49](https://github.com/drakeg/creator-desk/issues/49); background checks stay in #48.
+- **Open verification:** live Google-account behavior is untested; CI uses synthetic YouTube responses.
+
 ## Release checkpoint — v0.17.0 (prepared, not yet published)
 
 - **Scope:** Minor release with Projects and Competitors ([#175](https://github.com/drakeg/creator-desk/pull/175)), Audience and the unassigned-runner retry ([#177](https://github.com/drakeg/creator-desk/pull/177)), the npm audit fixes ([#180](https://github.com/drakeg/creator-desk/pull/180)), and the comments storage fix that lets affected apps open again ([#182](https://github.com/drakeg/creator-desk/pull/182)).

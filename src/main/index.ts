@@ -34,7 +34,7 @@ import { addCompetitorInput, competitorIdInput } from "../shared/competitors";
 import { dailySyncInput } from "../shared/youtube";
 import { researchInput } from "../shared/research";
 import { optimizationRequest, approvedMetadataUpdate, savedOptimizationDraftRequest, saveOptimizationDraftRequest } from "../shared/optimization";
-import { readCommentInput } from "../shared/comments";
+import { commentIdInput, markCommentsInput, refreshCommentsInput } from "../shared/comments";
 import { AI } from "./shorts/ai";
 import { Shorts } from "./shorts/service";
 import { registerShorts } from "./shorts/ipc";
@@ -214,8 +214,14 @@ function configureIPC() {
     return store.saveOptimizationDraft(videoId, channelId, null);
   });
   handle("getCommentsInbox", z.undefined(), () => youtube.commentsInbox());
-  handle("refreshComments", z.undefined(), () => youtube.refreshComments());
-  handle("markCommentRead", readCommentInput, (input) => youtube.markCommentRead(input));
+  handle("refreshComments", refreshCommentsInput, (input) =>
+    youtube.refreshComments(refreshCommentsInput.parse(input)));
+  handle("getCommentReplies", commentIdInput, (input) => youtube.commentReplies(input));
+  handle("markComments", markCommentsInput, (input) => youtube.markComments(input));
+  handle("openComment", commentIdInput, async (input) => {
+    await shell.openExternal(youtube.commentURL(input));
+    return null;
+  });
   handle("getYouTube", z.undefined(), () => youtube.state());
   handle("connectYouTube", z.undefined(), () => youtube.connect());
   handle("cancelYouTube", z.undefined(), () => youtube.cancel());

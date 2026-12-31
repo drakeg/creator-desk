@@ -659,3 +659,91 @@ it("does not request elevated permissions when comments get a quota 403", async 
   }));
   await expect(youtube.refreshComments()).rejects.toThrow("quota or rate limit");
 });
+
+function commentThread(n: number, replies = 0) {
+  const at = new Date(Date.UTC(2026, 10, 20) - n * 60_000).toISOString();
+  return { id: `t${n}`, snippet: {
+    channelId: channel.id, videoId: "abcdefghijk", totalReplyCount: replies,
+    topLevelComment: { id: `c${n}`, snippet: {
+      authorDisplayName: "Viewer", authorChannelId: { value: `UC${"v".repeat(22)}` },
+      textOriginal: `Question ${n}`, publishedAt: at, updatedAt: at,
+    } },
+  } };
+}
+/** Serves 160 threads in pages of 50, then two pages of replies for thread 1. */
+function commentsSetup(replies: (page: string | null) => Response) {
+  const calls: URL[] = [];
+  const context = setup(async (raw) => {
+    const url = new URL(raw);
+    if (url.pathname.endsWith("/token"))
+      return Response.json({ access_token: "fresh", expires_in: 3600, token_type: "Bearer" });
+    if (url.pathname.endsWith("/commentThreads")) {
+      calls.push(url);
+      const start = Number(url.searchParams.get("pageToken") ?? 0);
+      const items = Array.from({ length: Math.min(50, 160 - start) }, (_, i) => commentThread(start + i, start + i === 1 ? 7 : 0));
+      return Response.json({ items, ...(start + 50 < 160 ? { nextPageToken: String(start + 50) } : {}) });
+    }
+    if (url.pathname.endsWith("/comments")) {
+      calls.push(url);
+      return replies(url.searchParams.get("pageToken"));
+    }
+    return Response.json({ items: [channel] });
+  });
+  return { ...context, calls };
+}
+const reply = (id: string, owner: boolean) => ({ id, snippet: {
+  authorDisplayName: owner ? "Me" : "Viewer", authorChannelId: { value: owner ? channel.id : `UC${"v".repeat(22)}` },
+  textOriginal: "Reply", publishedAt: "2026-11-21T00:00:00Z", updatedAt: "2026-11-21T00:00:00Z",
+} });
+it("loads deeper comment history on request and keeps it after a short refresh", async () => {
+  const { youtube, calls } = commentsSetup(() => Response.json({ items: [] }));
+  await connect(youtube);
+  await youtube.sync();
+  expect(await youtube.refreshComments()).toMatchObject({ complete: false, items: { length: 100 } });
+  expect(calls).toHaveLength(2);
+  expect(await youtube.refreshComments({ threads: 300 })).toMatchObject({ complete: true, items: { length: 160 } });
+  expect(calls).toHaveLength(6);
+  youtube.markComments({ ids: ["t150"], unread: false });
+  const short = await youtube.refreshComments({ threads: 100 });
+  expect(short.items).toHaveLength(160);
+  expect(short.items.find((item) => item.id === "t150")?.unread).toBe(false);
+  await expect(youtube.refreshComments({ threads: 5000 } as never)).rejects.toThrow();
+});
+it("reads every reply to settle an unknown response without writing to YouTube", async () => {
+  const { youtube, calls } = commentsSetup((page) => page
+    ? Response.json({ items: [reply("r2", true)] })
+    : Response.json({ items: [reply("r1", false)], nextPageToken: "more" }));
+  await connect(youtube);
+  await youtube.sync();
+  const before = await youtube.refreshComments();
+  expect(before.items.find((item) => item.id === "t1")?.response).toBe("unknown");
+  const result = await youtube.commentReplies({ id: "t1" });
+  expect(calls.at(-1)!.searchParams.get("parentId")).toBe("c1");
+  expect(result).toMatchObject({ complete: true, replies: [{ id: "r1", fromChannel: false }, { id: "r2", fromChannel: true }] });
+  expect(youtube.commentsInbox()!.items.find((item) => item.id === "t1")).toMatchObject({ response: "responded", unread: true });
+  expect((await youtube.refreshComments()).items.find((item) => item.id === "t1")?.response).toBe("responded");
+  await expect(youtube.commentReplies({ id: "missing" })).rejects.toThrow("isn't in this channel's inbox");
+});
+it("explains a deleted conversation and preserves the inbox", async () => {
+  const { youtube } = commentsSetup(() =>
+    Response.json({ error: { errors: [{ reason: "commentNotFound" }] } }, { status: 404 }));
+  await connect(youtube);
+  await youtube.sync();
+  const before = await youtube.refreshComments();
+  await expect(youtube.commentReplies({ id: "t1" })).rejects.toThrow("no longer has this conversation");
+  expect(youtube.commentsInbox()).toEqual(before);
+});
+it("marks comments in bulk, undoes it, and changes nothing if one is unknown", async () => {
+  const { youtube } = commentsSetup(() => Response.json({ items: [] }));
+  await connect(youtube);
+  await youtube.sync();
+  await youtube.refreshComments();
+  const unread = () => youtube.commentsInbox()!.items.filter((item) => item.unread).length;
+  youtube.markComments({ ids: ["t1", "t2"], unread: false });
+  expect(unread()).toBe(98);
+  expect(() => youtube.markComments({ ids: ["t3", "missing"], unread: false })).toThrow();
+  expect(unread()).toBe(98);
+  youtube.markComments({ ids: ["t1", "t2"], unread: true });
+  expect(unread()).toBe(100);
+  expect(youtube.commentURL({ id: "t1" })).toBe("https://www.youtube.com/watch?v=abcdefghijk&lc=c1");
+});

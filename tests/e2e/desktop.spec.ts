@@ -701,7 +701,34 @@ test("synchronizes daily analytics and uploads through the protected main-proces
             },
             totalReplyCount: 0,
           },
+        }, {
+          id: "fixture-long-thread",
+          snippet: {
+            channelId: channel, videoId: "zzzzzzzzzzz", totalReplyCount: 2,
+            topLevelComment: {
+              id: "fixture-long-comment",
+              snippet: {
+                authorDisplayName: "Curious viewer",
+                authorChannelId: { value: "UC0000000000000000000000" },
+                textOriginal: "Which inverter did you choose?",
+                publishedAt: "2026-11-13T10:00:00Z", updatedAt: "2026-11-13T10:00:00Z",
+              },
+            },
+          },
         }] });
+      if (url.pathname.endsWith("/comments")) {
+        if (url.searchParams.get("parentId") !== "fixture-long-comment")
+          throw new Error("Replies must target the selected comment");
+        return Response.json({ items: ["viewer", "owner"].map((who, n) => ({
+          id: `fixture-reply-${who}`,
+          snippet: {
+            authorDisplayName: who === "owner" ? "Fixture channel" : "Another viewer",
+            authorChannelId: { value: who === "owner" ? channel : "UC0000000000000000000000" },
+            textOriginal: who === "owner" ? "The 2000 watt model." : "I want to know too.",
+            publishedAt: `2026-11-13T1${n + 1}:00:00Z`, updatedAt: `2026-11-13T1${n + 1}:00:00Z`,
+          },
+        })) });
+      }
       if (url.pathname.endsWith("/search"))
         return Response.json({
           items: [{
@@ -859,8 +886,25 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await inbox.getByRole("button", { name: "Refresh comments" }).click();
   await expect(inbox.getByRole("heading", { name: "Helpful viewer" })).toBeVisible();
   await expect(inbox.getByText("No channel reply in this thread")).toBeVisible();
-  await expect(inbox.getByRole("button", { name: "Copy reply context" })).toBeVisible();
-  await inbox.getByRole("button", { name: "Mark reviewed" }).click();
+  const helpful = inbox.getByRole("article", { name: "Comment by Helpful viewer" });
+  await expect(helpful.getByRole("button", { name: "Copy reply context" })).toBeVisible();
+  const curious = inbox.getByRole("article", { name: "Comment by Curious viewer" });
+  await expect(curious.getByText(/YouTube returned only some replies/)).toBeVisible();
+  await curious.getByRole("button", { name: "Show all replies" }).click();
+  await expect(curious.getByText("The 2000 watt model.")).toBeVisible();
+  await expect(curious.getByText("Fixture channel (your channel)")).toBeVisible();
+  await expect(curious.getByText(/Channel replied/)).toBeVisible();
+  await page.screenshot({ path: "test-results/comments-inbox.png", fullPage: true });
+  await inbox.getByLabel("Video").selectOption("zzzzzzzzzzz");
+  await expect(helpful).toHaveCount(0);
+  await inbox.getByLabel("Video").selectOption("");
+  await inbox.getByRole("button", { name: "Mark all 2 matching as reviewed" }).click();
+  await expect(inbox.getByText("2 comments marked reviewed.")).toBeVisible();
+  await expect(curious).toHaveCount(0);
+  await inbox.getByRole("button", { name: "Undo" }).click();
+  await expect(helpful).toBeVisible();
+  await curious.getByRole("button", { name: "Mark reviewed" }).click();
+  await helpful.getByRole("button", { name: "Mark reviewed" }).click();
   await inbox.getByLabel("Show").selectOption("new");
   await expect(inbox.getByText("No comments match the selected filter and search in the current snapshot.")).toBeVisible();
   await inbox.getByLabel("Show").selectOption("unanswered");
@@ -952,8 +996,8 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await page.getByRole("button", { name: "Retention", exact: true }).click();
   await expect(page.getByRole("cell", { name: "140.0%" })).toBeVisible();
   // Native controls are reachable by keyboard even at compact window width.
-  await page.getByLabel("Video", { exact: true }).focus();
-  await expect(page.getByLabel("Video", { exact: true })).toBeFocused();
+  await page.getByLabel("Video").focus();
+  await expect(page.getByLabel("Video")).toBeFocused();
   // Retention must remain usable at the supported minimum window size,
   // with any horizontal scrolling contained in the chart/table instead of
   // overflowing the entire application.
@@ -1057,7 +1101,7 @@ test("synchronizes daily analytics and uploads through the protected main-proces
     .click();
   await expect(reach.locator(".metric").first()).toContainText("1,000");
   await expect(reach.locator(".metric").nth(1)).toContainText("2.8%");
-  await reach.getByLabel("Video", { exact: true }).selectOption("abcdefghijk");
+  await reach.getByLabel("Video").selectOption("abcdefghijk");
   await expect(reach.locator(".metric").first()).toContainText("100");
   await expect(reach.locator(".metric").nth(1)).toContainText("10%");
   await reach

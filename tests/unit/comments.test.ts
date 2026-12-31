@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commentReplyContext, inboxSnapshot, parseThreads, selectInboxItems, threadPage } from "../../src/shared/comments";
+import { commentReplyContext, inboxSnapshot, parseReplies, parseThreads, replyPage, selectInboxItems, threadPage } from "../../src/shared/comments";
 
 const channel = "UC1234567890123456789012";
 const other = "UC0000000000000000000000";
@@ -91,6 +91,48 @@ describe("channel comments triage", () => {
     expect(value).not.toContain("Bearer");
     expect(commentReplyContext({ ...item, author: "", text: "", videoId: null }))
       .toContain("Video ID: Unavailable");
+  });
+  it("keeps older saved threads only when a refresh stops before reaching them", () => {
+    const dated = (id: string, publishedAt: string) => {
+      const value = thread(id, 0);
+      value.snippet.topLevelComment.snippet.publishedAt = publishedAt;
+      return value;
+    };
+    const page = (items: ReturnType<typeof thread>[]) => [threadPage.parse({ items })];
+    const old = dated("old", "2026-01-01T00:00:00Z");
+    const deleted = dated("deleted", "2026-11-14T12:00:00Z");
+    const first = parseThreads(page([deleted, old]), channel, null, true, "2026-11-15T02:00:00Z");
+    const fresh = page([dated("new", "2026-11-15T00:00:00Z"), dated("mid", "2026-11-14T00:00:00Z")]);
+    const partial = parseThreads(fresh, channel, first, false, "2026-11-16T00:00:00Z");
+    expect(partial.items.map(i => [i.id, i.checkedAt])).toEqual([
+      ["new", "2026-11-16T00:00:00Z"], ["mid", "2026-11-16T00:00:00Z"], ["old", "2026-11-15T02:00:00Z"],
+    ]);
+    expect(parseThreads(fresh, channel, first, true, "2026-11-16T00:00:00Z").items.map(i => i.id)).toEqual(["new", "mid"]);
+  });
+  it("keeps a checked answer until the conversation changes", () => {
+    const partial = thread("a", 3, [comment("r1", "viewer")]);
+    const first = parse([partial]);
+    const checked = inboxSnapshot.parse({ ...first, items: first.items.map(i =>
+      ({ ...i, response: "responded", repliesCheckedAt: "2026-11-15T03:00:00Z" })) });
+    expect(parse([partial], checked).items[0]).toMatchObject({ response: "responded", repliesCheckedAt: "2026-11-15T03:00:00Z" });
+    const changed = parse([thread("a", 4, [comment("r1", "viewer")])], checked).items[0]!;
+    expect(changed).toMatchObject({ response: "unknown", unread: true });
+    expect(changed.repliesCheckedAt).toBeUndefined();
+  });
+  it("orders replies and only calls a thread unanswered when all were read", () => {
+    const pages = [replyPage.parse({ items: [comment("b", "viewer"), comment("a", "viewer"), comment("a", "viewer")] })];
+    expect(parseReplies(pages, channel, true)).toMatchObject({ response: "unanswered", replies: [{ id: "a" }, { id: "b" }] });
+    expect(parseReplies(pages, channel, false).response).toBe("unknown");
+    expect(parseReplies([replyPage.parse({ items: [comment("o", "owner")] })], channel, false).response).toBe("responded");
+  });
+  it("filters by video, recent activity and video title", () => {
+    const [a, b] = parse([thread("a", 0), thread("b", 0)]).items;
+    const items = [{ ...a!, updatedAt: "2026-11-01T00:00:00Z" }, { ...b!, videoId: "zzzzzzzzzzz" }];
+    const ids = (query: string, scope: Parameters<typeof selectInboxItems>[4]) =>
+      selectInboxItems(items, "all", query, "recent", scope).map(i => i.id);
+    expect(ids("", { videoId: "zzzzzzzzzzz" })).toEqual(["b"]);
+    expect(ids("", { since: "2026-11-10T00:00:00.000Z" })).toEqual(["b"]);
+    expect(ids("solar", { titles: new Map([["abcdefghijk", "Solar setup"]]) })).toEqual(["a"]);
   });
   it("validates bad comment thread data", () => {
     expect(threadPage.safeParse({ items: [{ ...thread("x", 0), snippet: {
