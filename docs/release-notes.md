@@ -1,3 +1,38 @@
+Creator Desk 0.17.0 — Projects, Competitors and Audience
+
+Three working areas replace the last placeholder tabs. Everything runs on your computer with the YouTube access you already granted. No new Google permission or paid service is needed.
+
+New: Projects
+- Keep video ideas with a hook, angle, notes, checklist and status. Search them, or sort by how close they are to done.
+- Save an idea straight from a Research or Competitors result, with its source kept as a citation. A source video's title cannot be reused as your idea's title.
+
+New: Competitors
+- Watch up to 15 public channels. Each recent upload is compared with the typical (median) views of at least five uploads from the same channel with similar length and age. When there is not enough to compare, the app says why.
+- Checks run only when you ask, up to 40 per workspace per UTC day. Saved results are cleared after 30 days.
+
+New: Dashboard → Audience
+- See countries, devices, subscription status, and age and gender for a date range you choose.
+- Groups YouTube withholds are shown as "Not reported", never as 0%.
+- The 12 most recently refreshed date ranges stay available offline.
+
+Fixed
+- Important: versions 0.15.0 to 0.16.1 could stop opening, and could not create backups, after saving about 40 or more comments. If this happened to you, install 0.17.0 and open it. Your workspace, comments and reviewed marks are recovered automatically.
+- Settings and the sidebar now show the app's real version.
+- Working tabs no longer say "Planned".
+
+Security and maintenance
+- All known npm audit findings are fixed. They affected build tools, not the installed app.
+- Electron is updated to 45.8.3, with lint tooling and icon updates.
+- Build jobs that GitHub cancels before they start are retried automatically. Jobs that ran and failed are not.
+
+Before you upgrade
+- Back up your workspace. Projects, Competitors and Audience data are included in backups. There is no database migration.
+- macOS packages are ad hoc signed and not notarized. Windows builds are unsigned.
+
+Not yet verified
+- Projects, Competitors and Audience are tested with synthetic YouTube responses, not a live Google account.
+
+---
 Creator Desk 0.16.1 — Draft operation reliability
 
 Patch checkpoint; publication is gated on the four native build/install/test jobs and verified release downloads.

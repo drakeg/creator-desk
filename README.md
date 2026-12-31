@@ -1,4 +1,4 @@
-# Creator Desk 0.16.1
+# Creator Desk 0.17.0
 
 <!-- badges:start -->
 [![TypeScript](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdrakeg%2Fcreator-desk%2Fmain%2Fpackage.json&query=%24.devDependencies.typescript&label=TypeScript&logo=typescript&logoColor=white&color=3178C6)](https://github.com/drakeg/creator-desk/blob/main/package.json) [![React](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdrakeg%2Fcreator-desk%2Fmain%2Fpackage.json&query=%24.dependencies.react&label=React&logo=react&logoColor=white&color=149ECA)](https://github.com/drakeg/creator-desk/blob/main/package.json) [![Electron](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdrakeg%2Fcreator-desk%2Fmain%2Fpackage.json&query=%24.devDependencies.electron&label=Electron&logo=electron&logoColor=white&color=47848F)](https://github.com/drakeg/creator-desk/blob/main/package.json) [![Vite](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdrakeg%2Fcreator-desk%2Fmain%2Fpackage.json&query=%24.devDependencies.vite&label=Vite&logo=vite&logoColor=white&color=646CFF)](https://github.com/drakeg/creator-desk/blob/main/package.json) [![Node.js 22.24.0](https://img.shields.io/badge/Node.js-22.24.0-339933?logo=nodedotjs&logoColor=white)](https://github.com/drakeg/creator-desk/blob/main/.github/workflows/releases.yml) [![SQLite](https://img.shields.io/badge/SQLite-Node%20built--in-003B57?logo=sqlite&logoColor=white)](https://github.com/drakeg/creator-desk/blob/main/src/main/storage/store.ts)
@@ -9,7 +9,7 @@
 <!-- badges:end -->
 
 
-An installable desktop app for synchronizing YouTube channel history, importing supplemental analytics, and creating Shorts. macOS, Windows, and Debian/Ubuntu Linux builds are supported. Research, proactive Optimize, and a read-only comments inbox are available. Per-field selective approval of YouTube title/description/tag edits is supported behind optional Google editing permission; competitor intelligence remains in development.
+An installable desktop app for synchronizing YouTube channel history, importing supplemental analytics, and creating Shorts. macOS, Windows, and Debian/Ubuntu Linux builds are supported. Research, proactive Optimize, and a read-only comments inbox are available. Per-field selective approval of YouTube title/description/tag edits is supported behind optional Google editing permission. Audience breakdowns, a public competitor watchlist and a local idea board are included.
 
 ## Try new features sooner
 
@@ -37,7 +37,7 @@ Use **Add channel** for each YouTube channel you manage. Each channel area has i
 
 After connecting, choose **Open channel overview**. The first visit automatically syncs daily views, watch time and subscriber changes from channel creation (or 2005 if creation is unavailable) through the last completed UTC day, plus every available upload. Later refreshes use **Sync channel history**. Progress and Stop sync are available. The overview defaults to all history; date presets/custom dates filter daily analytics locally. Video views are cumulative at sync and independent of those filters. CSV is not required for those core metrics.
 
-History requests use windows of at most 366 days; empty windows are accepted, and missing days are never filled with zero. Upload pagination has no 100-video truncation. Capacity remains 20,000 uploads, 200 saved reports and 16 MB of report payloads; oversized syncs fail explicitly and preserve previous history. Refresh replaces managed cache records atomically instead of accumulating snapshots. Cached history is included in database backups. Set up **Dashboard → Reach → Enable reach reporting** once to retrieve impressions and CTR through YouTube Reporting API. After setup, Sync channel history also refreshes available Reach reports. Retention, revenue, audience and traffic-source breakdowns remain planned.
+History requests use windows of at most 366 days; empty windows are accepted, and missing days are never filled with zero. Upload pagination has no 100-video truncation. Capacity remains 20,000 uploads, 200 saved reports and 16 MB of report payloads; oversized syncs fail explicitly and preserve previous history. Refresh replaces managed cache records atomically instead of accumulating snapshots. Cached history is included in database backups. Set up **Dashboard → Reach → Enable reach reporting** once to retrieve impressions and CTR through YouTube Reporting API. After setup, Sync channel history also refreshes available Reach reports. Audience and Retention have their own Dashboard views; revenue and traffic-source breakdowns remain planned.
 
 ## Working features
 
