@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import type { OptimizationResult, OptimizationField, ApprovedMetadataUpdate } from "../shared/optimization";
-import { afterPendingOptimizationAutosave, appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, hasOptimizationDraftWork, needsMetadataReview, optimizationAdvice, prioritizeOptimizationVideos, reconcileOptimizationDraft, selectedMetadata, shouldAutosaveOptimizationDraft } from "../shared/optimization";
+import { DEFAULT_RULES, afterPendingOptimizationAutosave, appendSuggestedTag, changedOptimizationFields, conflictingOptimizationFields, draftFromOptimization, hasUnstoredOptimizationChanges, hasOptimizationDraftWork, needsMetadataReview, optimizationAdvice, prioritizeOptimizationVideos, reconcileOptimizationDraft, selectedMetadata, shouldAutosaveOptimizationDraft } from "../shared/optimization";
 import { beginOptimizationOperation } from "../shared/optimization-operation";
 import type { DraftOperation } from "../shared/optimization-operation";
 import { ownedShortsUploads } from "../shared/owned-shorts";
+import { lostReferences } from "../shared/suggestions";
+import type { ShortsState } from "../shared/shorts";
+import type { Result } from "../shared/contracts";
 import type { ChannelHistory, YouTubeState } from "../shared/youtube";
+import { AIProvider } from "./AIProvider";
+import { ChangeHistory, ChannelReview } from "./ChannelReview";
+import { VideoSuggestions } from "./VideoSuggestions";
 
 type Draft = ReturnType<typeof draftFromOptimization>;
 const draftOf = draftFromOptimization;
@@ -26,6 +32,12 @@ export function Optimize() {
   const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
   const [onlyDraftWork, setOnlyDraftWork] = useState(false);
   const [priorityFirst, setPriorityFirst] = useState(false);
+  const [rules, setRules] = useState(DEFAULT_RULES);
+  const [providers, setProviders] = useState<ShortsState["providers"] | null>(null);
+  const [savingProvider, setSavingProvider] = useState(false);
+  const [opened, setOpened] = useState("");
+  const [updates, setUpdates] = useState(0);
+  const mounted = useRef(true);
   const [savedDrafts, setSavedDrafts] = useState<Record<string, boolean>>({});
   const [savedSnapshots, setSavedSnapshots] = useState<Record<string, Draft>>({});
   const [conflicts, setConflicts] = useState<Record<string, OptimizationField[]>>({});
@@ -46,8 +58,67 @@ export function Optimize() {
     setDraftOperations(current => ({ ...current, [id]: undefined }));
   }
 
+  /** Restore any saved draft for a video, then show it in the feed. */
+  async function showVideo(video: OptimizationResult, first = false) {
+    const id = video.videoId;
+    const saved = await window.desktop.getOptimizationDraft({ videoId: id, channelId: video.channelId });
+    if (!mounted.current) return;
+    const restored = saved.ok && saved.value
+      ? reconcileOptimizationDraft(saved.value.original, video, saved.value.draft)
+      : null;
+    setVideos(current => current.some(item => item.videoId === id) ? current
+      : first ? [video, ...current] : [...current, video]);
+    setDrafts(current => ({ ...current, [id]: current[id] ?? restored?.draft ?? draftOf(video) }));
+    if (saved.ok && saved.value) {
+      setSavedDrafts(current => ({ ...current, [id]: true }));
+      setSavedSnapshots(current => ({ ...current, [id]: saved.value!.draft }));
+      if (restored?.conflict) {
+        setConflicts(current => ({
+          ...current, [id]: conflictingOptimizationFields(saved.value!.original, video, saved.value!.draft),
+        }));
+        setNotice("A saved draft conflicts with newer YouTube metadata. Resolve affected fields before approval.");
+      }
+    } else if (!saved.ok) {
+      setNotice("Saved drafts could not be read. Current YouTube metadata is shown.");
+    }
+    void window.desktop.getOwnVideoThumbnail({ videoId: id })
+      .then(photo => {
+        if (mounted.current && photo.ok && photo.value)
+          setThumbnails(current => ({ ...current, [id]: photo.value! }));
+      }).catch(() => {});
+  }
+  /** Bring a video from the channel check into the editor. Work in progress is kept. */
+  async function openVideo(video: OptimizationResult) {
+    if (!videos.some(item => item.videoId === video.videoId)) await showVideo(video, true);
+    if (!mounted.current) return;
+    setOnlyNeedsReview(false); setOnlyDraftWork(false);
+    setOpened(video.videoId);
+  }
+  useEffect(() => {
+    if (!opened) return;
+    const card = document.getElementById(`optimize-${opened}`);
+    card?.querySelector("details")?.setAttribute("open", "");
+    card?.scrollIntoView({ block: "start" });
+    card?.focus();
+    setOpened("");
+  }, [opened]);
+  async function saveProvider(operation: () => Promise<Result<ShortsState>>) {
+    setSavingProvider(true); setError("");
+    try {
+      const r = await operation();
+      if (r.ok) setProviders(r.value.providers);
+      else setError(r.error.message);
+    } catch { setError("The provider settings could not be saved."); }
+    finally { setSavingProvider(false); }
+  }
+
   useEffect(() => {
     let active = true;
+    mounted.current = true;
+    void window.desktop.getDescriptionRules()
+      .then(r => { if (active && r.ok) setRules(r.value); }).catch(() => {});
+    void window.desktop.shorts.get()
+      .then(r => { if (active && r.ok) setProviders(r.value.providers); }).catch(() => {});
     async function load() {
       try {
         const [connection, history] = await Promise.all([
@@ -70,35 +141,7 @@ export function Optimize() {
           const result = await window.desktop.optimizeVideo({ videoId: item.id });
           if (!active) return;
           if (result.ok) {
-            const saved = await window.desktop.getOptimizationDraft({
-              videoId: result.value.videoId, channelId: result.value.channelId,
-            });
-            if (!active) return;
-            const restored = saved.ok && saved.value
-              ? reconcileOptimizationDraft(saved.value.original, result.value, saved.value.draft)
-              : null;
-            setVideos(current => [...current, result.value]);
-            setDrafts(current => ({
-              ...current, [item.id]: restored?.draft ?? draftOf(result.value),
-            }));
-            if (saved.ok && saved.value) {
-              setSavedDrafts(current => ({ ...current, [item.id]: true }));
-              setSavedSnapshots(current => ({ ...current, [item.id]: saved.value!.draft }));
-              if (restored?.conflict) {
-                setConflicts(current => ({
-                  ...current, [item.id]: conflictingOptimizationFields(
-                    saved.value!.original, result.value, saved.value!.draft),
-                }));
-                setNotice("A saved draft conflicts with newer YouTube metadata. Resolve affected fields before approval.");
-              }
-            } else if (!saved.ok) {
-              setNotice("Saved drafts could not be read. Current YouTube metadata is shown.");
-            }
-            void window.desktop.getOwnVideoThumbnail({ videoId: item.id })
-              .then(photo => {
-                if (active && photo.ok && photo.value)
-                  setThumbnails(current => ({ ...current, [item.id]: photo.value! }));
-              }).catch(() => {});
+            await showVideo(result.value);
           } else {
             setNotice("Some video recommendations could not be loaded. Use Refresh to retry.");
           }
@@ -110,7 +153,7 @@ export function Optimize() {
       }
     }
     void load();
-    return () => { active = false; };
+    return () => { active = false; mounted.current = false; };
   }, []);
 
   useEffect(() => {
@@ -226,6 +269,7 @@ export function Optimize() {
       if (!response.ok) { setError(response.error.message); return; }
       setVideos(current => current.map(v => v.videoId === video.videoId ? response.value : v));
       setDrafts(current => ({ ...current, [video.videoId]: draftOf(response.value) }));
+      setUpdates(current => current + 1);
       setSavedSnapshots(current => ({ ...current, [video.videoId]: draftOf(response.value) }));
       // Drain any already-submitted save so it cannot recreate a published draft.
       // A published draft is no longer an unfinished local draft.
@@ -352,15 +396,16 @@ export function Optimize() {
     } catch { setError("Could not remove saved draft."); }
     finally { autosavePaused.current.delete(id); finishDraftOperation(id); }
   }
-  const reviewCount = videos.filter(needsMetadataReview).length;
+  const needsReview = (video: OptimizationResult) => needsMetadataReview(video, rules);
+  const reviewCount = videos.filter(needsReview).length;
   const hasDraftWork = (video: OptimizationResult) => hasOptimizationDraftWork(
     video, drafts[video.videoId], !!savedDrafts[video.videoId], conflicts[video.videoId] ?? [],
   );
   const draftWorkCount = videos.filter(hasDraftWork).length;
   const filteredVideos = onlyDraftWork ? videos.filter(hasDraftWork)
-    : onlyNeedsReview ? videos.filter(needsMetadataReview) : videos;
+    : onlyNeedsReview ? videos.filter(needsReview) : videos;
   const visibleVideos = priorityFirst
-    ? prioritizeOptimizationVideos(filteredVideos, drafts, savedDrafts, conflicts)
+    ? prioritizeOptimizationVideos(filteredVideos, drafts, savedDrafts, conflicts, rules)
     : filteredVideos;
   return <section className="research-content" aria-label="Video optimization recommendations">
     <div className="studio-intro">
@@ -382,12 +427,21 @@ export function Optimize() {
           {editor?.editingError && <p className="alert" role="alert">{editor.editingError}</p>}
         </div>}
     </section>
+    <details className="reply-settings">
+      <summary>Video suggestions · AI {providers?.metadata?.config.allowed ? "on" : "off"}</summary>
+      <p>Optional. Use your own AI provider, including Ollama on this computer, for title, description and tag ideas.
+        Suggestions only fill your local drafts. They can never update YouTube.</p>
+      {providers && <AIProvider key={JSON.stringify(providers.metadata?.config ?? null)} purpose="metadata"
+        status={providers.metadata} disabled={savingProvider} perform={saveProvider}/>}
+    </details>
+    <ChannelReview connected={!!editor?.connected} rules={rules} onRules={setRules} onOpen={openVideo}/>
+    <ChangeHistory revision={updates}/>
     {loading && <p role="status">Checking your own videos and preparing recommendations…</p>}
     {!loading && !count && <p className="field-note">Connect your YouTube channel and sync uploads in Dashboard
       to receive automatic recommendations. Public and competitor videos are excluded.</p>}
     {notice && <p role="status">{notice}</p>}
     {error && <p className="alert" role="alert">{error}</p>}
-    {!!videos.length && <section aria-label="Filter optimization recommendations">
+    {!!videos.length && <section className="optimize-filters" aria-label="Filter optimization recommendations">
       <label className="field-note">
         <input type="checkbox" checked={onlyNeedsReview}
           onChange={e => {
@@ -417,7 +471,7 @@ export function Optimize() {
       <p role="status">No loaded videos have saved copies, unsaved edits or unresolved conflicts. Show all videos to begin editing.</p>}
     <div className="optimize-feed">
       {visibleVideos.map(video => {
-        const advice = optimizationAdvice(video);
+        const advice = optimizationAdvice(video, rules);
         const draft = drafts[video.videoId];
         const editedFields = draft ? changedOptimizationFields(video, draft) : [];
         const savedSnapshot = savedDrafts[video.videoId]
@@ -430,7 +484,7 @@ export function Optimize() {
             : selected.proposed[field] !== video[field]);
         const approval = pendingApproval?.original.videoId === video.videoId
           ? pendingApproval : null;
-        return <article className="optimize-feed-card" key={video.videoId}>
+        return <article className="optimize-feed-card" key={video.videoId} id={`optimize-${video.videoId}`} tabIndex={-1}>
           <div className="optimize-feed-media">
             {thumbnails[video.videoId] ?
               <img src={thumbnails[video.videoId]} alt={`Thumbnail for ${video.title}`} /> :
@@ -501,6 +555,9 @@ export function Optimize() {
                     </button>
                     <p className="field-note">This starter uses only your existing title. Review it against the video, replace the placeholder, and add appropriate sponsor/affiliate disclosures before approving any update.</p>
                   </div>}
+                <VideoSuggestions video={video} draft={draft} provider={providers?.metadata}
+                  disabled={!!applying || !!conflictingFields.length}
+                  edit={(field, value) => edit(video.videoId, field, value)}/>
                 <label>Proposed title
                   <textarea rows={2} maxLength={100} value={draft.title}
                     onChange={e => edit(video.videoId, "title", e.target.value)}/>
@@ -581,6 +638,10 @@ export function Optimize() {
                   {approval.approvedFields.includes("description") && approval.proposed.description !== approval.original.description && <div>
                     <strong>Description</strong><p>Before: {approval.original.description || "(empty)"}</p>
                     <p>After: {approval.proposed.description || "(empty)"}</p>
+                    {lostReferences(approval.original.description, approval.proposed.description).length > 0 &&
+                      <div className="alert" role="alert">This removes links or disclosures that are on YouTube now:
+                        <ul>{lostReferences(approval.original.description, approval.proposed.description)
+                          .map(item => <li key={item}>{item}</li>)}</ul></div>}
                   </div>}
                   {approval.approvedFields.includes("tags") &&
                     JSON.stringify(approval.proposed.tags) !== JSON.stringify(approval.original.tags) && <div>

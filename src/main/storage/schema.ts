@@ -10,7 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { channelSnapshot, historyPointer } from "../../shared/youtube";
 import { appearance, CoreError } from "../../shared/contracts";
-import { savedOptimizationDraft } from "../../shared/optimization";
+import { descriptionRules, savedOptimizationDraft } from "../../shared/optimization";
 import { parsedReport, reportSummary } from "../../shared/analytics";
 export const CREATE_REPORTS = `CREATE TABLE reports (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id), metadata TEXT NOT NULL, payload TEXT NOT NULL, fingerprint TEXT NOT NULL) STRICT;`;
 export const SCHEMA_VERSION = 2;
@@ -83,6 +83,10 @@ export function checkDatabase(db: DatabaseSync) {
       const draft = savedOptimizationDraft.parse(value);
       if (draft.original.videoId !== match[2])
         throw new CoreError("INVALID_BACKUP", "A saved optimization draft has the wrong video.");
+    }
+    if (s.key.startsWith("description-rules:")) {
+      if (!workspaces.some(w => s.key === `description-rules:${w.id}`) || !descriptionRules.safeParse(value).success)
+        throw new CoreError("INVALID_BACKUP", "Saved description rules are invalid.");
     }
     if (s.key.startsWith("youtube-snapshot-")) {
       const workspaceId = s.key.slice("youtube-snapshot-".length);

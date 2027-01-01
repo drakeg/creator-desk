@@ -14,6 +14,10 @@ const PURPOSES: Record<AiPurpose, { title: string; permission: string }> = {
     title: "Reply drafts",
     permission: "Allow this provider to read a comment, its replies and the video title when I request a draft for it.",
   },
+  metadata: {
+    title: "Video suggestions",
+    permission: "Allow this provider to read a video's title, description and tags, up to 10 of my other titles, and any transcript I add, when I request suggestions.",
+  },
 };
 export function AIProvider({
   purpose,
@@ -129,9 +133,9 @@ export function AIProvider({
                 : "Leave blank for an unauthenticated local server."}
             </small>
           </label>
-          {purpose === "clips" && (
+          {(purpose === "clips" || purpose === "metadata") && (
             <label>
-              Transcript characters per request
+              {purpose === "clips" ? "Transcript characters per request" : "Characters per request"}
               <input
                 type="number"
                 min={2000}

@@ -23,10 +23,18 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
-## Release checkpoint — v0.18.0 (prepared, not yet published)
+## Video suggestions increment (in review, after v0.18.0)
+
+- **Titles, descriptions and tags ([#47](https://github.com/drakeg/creator-desk/issues/47), [#46](https://github.com/drakeg/creator-desk/issues/46), [#45](https://github.com/drakeg/creator-desk/issues/45)):** optional suggestions from the creator's own AI provider, grounded in current metadata and a transcript the creator adds. Invented links, times and promotions are left out, and unsupported numbers are marked for checking.
+- **Channel check:** up to 500 uploads for empty or short descriptions, creator-defined sections and tags to review. Any flagged video opens in the editor.
+- **Safeguards:** existing text is kept, the review step warns when links or disclosures would be removed, and confirmed changes can be read back from the local record.
+- **Boundaries:** suggestions only fill local drafts. No new Google permission, dependency, database migration or paid service.
+- **Open verification:** live Google-account behavior and a real AI model; CI uses synthetic responses.
+
+## Release checkpoint — v0.18.0 (published December 31, 2026)
 
 - **Scope:** Minor release with the comments inbox ([#183](https://github.com/drakeg/creator-desk/pull/183)) and confirmed replies with opt-in checks ([#186](https://github.com/drakeg/creator-desk/pull/186)).
-- **Publishing:** Merging the version bump to `main` publishes the release once all four native builds pass. Verify the seven downloads and `SHA256SUMS.txt` on the release page before calling it complete.
+- **Published:** [v0.18.0](https://github.com/drakeg/creator-desk/releases/tag/v0.18.0) from `8b5209f`, with all four native builds green. All seven downloads match `SHA256SUMS.txt`.
 - **Open verification:** Live posting and checks. Issues [#48](https://github.com/drakeg/creator-desk/issues/48) and [#49](https://github.com/drakeg/creator-desk/issues/49) stay open until the owner confirms them on a real channel.
 
 ## Comments inbox increment (merged in [#183](https://github.com/drakeg/creator-desk/pull/183), for v0.18.0)
@@ -37,7 +45,7 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 - **Boundaries:** read-only, user-triggered, existing permissions only. Replies are shown but not saved. Posting replies stays in [#49](https://github.com/drakeg/creator-desk/issues/49); background checks stay in #48.
 - **Open verification:** live Google-account behavior is untested; CI uses synthetic YouTube responses.
 
-## Release checkpoint — v0.17.0 (prepared, not yet published)
+## Release checkpoint — v0.17.0 (published December 31, 2026)
 
 - **Scope:** Minor release with Projects and Competitors ([#175](https://github.com/drakeg/creator-desk/pull/175)), Audience and the unassigned-runner retry ([#177](https://github.com/drakeg/creator-desk/pull/177)), the npm audit fixes ([#180](https://github.com/drakeg/creator-desk/pull/180)), and the comments storage fix that lets affected apps open again ([#182](https://github.com/drakeg/creator-desk/pull/182)).
 - **Publishing:** Merging the version bump to `main` publishes the release once all four native builds pass. Verify the seven downloads and `SHA256SUMS.txt` on the release page before calling it complete.
