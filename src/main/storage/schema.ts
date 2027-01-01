@@ -11,6 +11,7 @@ import { z } from "zod";
 import { channelSnapshot, historyPointer } from "../../shared/youtube";
 import { appearance, CoreError } from "../../shared/contracts";
 import { descriptionRules, savedOptimizationDraft } from "../../shared/optimization";
+import { validateDraftVersions } from "./draft-versions";
 import { parsedReport, reportSummary } from "../../shared/analytics";
 export const CREATE_REPORTS = `CREATE TABLE reports (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id), metadata TEXT NOT NULL, payload TEXT NOT NULL, fingerprint TEXT NOT NULL) STRICT;`;
 export const SCHEMA_VERSION = 2;
@@ -134,6 +135,7 @@ export function checkDatabase(db: DatabaseSync) {
   validateYouTubeChanges(db, workspaces);
   validateAudienceCache(db, workspaces);
   validateIdeas(db, workspaces);
+  validateDraftVersions(db, workspaces);
   validateCompetitors(db, workspaces);
   validateComments(db, workspaces);
   if (version === 2) {

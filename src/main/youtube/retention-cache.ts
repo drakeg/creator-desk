@@ -87,6 +87,13 @@ export class RetentionCache {
     const row = this.store.db.prepare("SELECT value FROM settings WHERE key=?").get(key);
     return row ? parseRecord(key, String(row.value)) : null;
   }
+  /** Every saved curve for one channel, in key order. */
+  list(channelId: string): RetentionCacheRecord[] {
+    this.check();
+    const prefix = `${PREFIX}${this.workspaceId}:${channelId}:`;
+    return this.store.db.prepare("SELECT key,value FROM settings WHERE substr(key,1,?)=? ORDER BY key")
+      .all(prefix.length, prefix).map((row) => parseRecord(String(row.key), String(row.value)));
+  }
   save(
     query: RetentionQuery,
     points: RetentionPoint[],

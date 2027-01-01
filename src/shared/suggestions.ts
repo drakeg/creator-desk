@@ -1,3 +1,4 @@
+import type { ChangeResult } from "./evidence";
 import { z } from "zod";
 import { optimizationResult, type OptimizationResult } from "./optimization";
 
@@ -44,6 +45,8 @@ export type ChannelReview = {
 export type MetadataChange = {
   id: string; videoId: string; at: string;
   fields: { field: "title" | "description" | "tags"; before: string; after: string }[];
+  /** What saved Reach days show on each side of this change. */
+  result: ChangeResult;
 };
 
 /** Keep whole passages from across the video when a transcript is too long to send. */

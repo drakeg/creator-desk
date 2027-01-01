@@ -904,6 +904,45 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await expect(card.getByRole("img", { name: "Thumbnail unavailable" })).toBeVisible();
   await card.getByText("Edit recommendations for this video").click();
   await expect(card.getByLabel("Proposed title")).toHaveValue("Fixture upload");
+  await expect(card.getByRole("region", { name: "Saved performance" })).toBeVisible();
+  await optimize.getByText(/^Where to look first/).click();
+  await expect(optimize.getByText(/No video stands out in the saved data/)).toBeVisible();
+  await optimize.getByText(/^Where to look first/).click();
+  // Versions are local copies; loading one edits the draft and can be undone.
+  await card.getByText(/^Saved versions/).click();
+  await card.getByLabel("Version name").fill("Original wording");
+  await card.getByRole("button", { name: "Save this draft as a version" }).click();
+  const versions = card.getByRole("list", { name: "Versions of Fixture upload" });
+  await expect(versions.getByRole("listitem")).toHaveCount(3);
+  await card.getByLabel("Proposed title").fill("Another title");
+  await versions.getByRole("button", { name: "Load Original wording into your draft" }).click();
+  await expect(card.getByLabel("Proposed title")).toHaveValue("Fixture upload");
+  await card.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(card.getByLabel("Proposed title")).toHaveValue("Another title");
+  await versions.getByRole("button", { name: "Load Original wording into your draft" }).click();
+  await versions.getByRole("button", { name: "Remove version Original wording" }).click();
+  await expect(versions).toHaveCount(0);
+  await expect(card.getByLabel("Proposed title")).toHaveValue("Fixture upload");
+  await card.getByText(/^Saved versions/).click();
+  // Thumbnails are compared in memory. A renamed non-image is refused.
+  const picture = join(data, "option.png");
+  const fake = join(data, "fake.png");
+  writeFileSync(fake, "not an image");
+  writeFileSync(picture, Buffer.from(await app.evaluate(({ nativeImage }) => nativeImage
+    .createFromBitmap(Buffer.alloc(320 * 320 * 4, 120), { width: 320, height: 320 }).toPNG().toString("base64")), "base64"));
+  const pick = (path: string) => app.evaluate(({ dialog }, chosen) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
+  }, path);
+  await card.getByText("Compare thumbnails").click();
+  await pick(fake);
+  await card.getByRole("button", { name: "Choose images" }).click();
+  await expect(card.getByRole("alert")).toContainText("not a JPG or PNG");
+  await pick(picture);
+  await card.getByRole("button", { name: "Choose images" }).click();
+  await expect(card.getByRole("img", { name: "option.png, small" })).toBeVisible();
+  await expect(card.getByText(/320 pixels wide/)).toBeVisible();
+  await expect(card.getByText(/Not 16:9/)).toBeVisible();
+  await card.getByText("Compare thumbnails").click();
   await card.getByRole("button", { name: "Add tag Fixture upload to draft" }).click();
   await expect(card.getByLabel("Proposed tags (comma-separated)")).toHaveValue(/Fixture upload/);
   await expect(card.getByRole("checkbox", { name: "Approve tags change" })).not.toBeChecked();
@@ -987,6 +1026,7 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   const changeLog = optimize.getByText("Changes made from Creator Desk");
   await changeLog.click();
   await expect(optimize.locator(".change-history").getByText("Fixture upload with an accurate title")).toBeVisible();
+  await expect(optimize.locator(".change-history").getByText(/Before and after:/)).toBeVisible();
   await changeLog.click();
   await page.getByRole("button", { name: "Comments", exact: true }).click();
   const inbox = page.getByRole("region", { name: "Channel comments inbox" });

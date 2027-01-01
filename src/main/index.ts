@@ -29,6 +29,10 @@ import { saveChange, changeId, officialYouTubeSource } from "../shared/youtube-c
 import { YouTubeChanges } from "./youtube/change-tracker";
 import { Competitors } from "./youtube/competitors";
 import { Ideas } from "./storage/ideas";
+import { DraftVersions } from "./storage/draft-versions";
+import { removeDraftVersionInput, saveDraftVersionInput } from "../shared/draft-versions";
+import { MAX_THUMBNAILS, MAX_THUMBNAIL_BYTES } from "../shared/thumbnails";
+import { thumbnailFile } from "./thumbnails";
 import { saveIdeaInput, ideaIdInput } from "../shared/ideas";
 import { addCompetitorInput, competitorIdInput } from "../shared/competitors";
 import { dailySyncInput } from "../shared/youtube";
@@ -270,6 +274,33 @@ function configureIPC() {
   handle("removeOptimizationDraft", savedOptimizationDraftRequest, (input) => {
     const { videoId, channelId } = savedOptimizationDraftRequest.parse(input);
     return store.saveOptimizationDraft(videoId, channelId, null);
+  });
+  handle("listDraftVersions", savedOptimizationDraftRequest, (input) =>
+    new DraftVersions(store).list(savedOptimizationDraftRequest.parse(input)));
+  handle("saveDraftVersion", saveDraftVersionInput, (input) =>
+    new DraftVersions(store).save(saveDraftVersionInput.parse(input)));
+  handle("removeDraftVersion", removeDraftVersionInput, (input) =>
+    new DraftVersions(store).remove(removeDraftVersionInput.parse(input)));
+  handle("getChannelEvidence", z.undefined(), () => youtube.evidence());
+  handle("chooseThumbnails", z.undefined(), async () => {
+    const result = await dialog.showOpenDialog(window!, {
+      title: `Choose up to ${MAX_THUMBNAILS} thumbnail images`,
+      properties: ["openFile", "multiSelections"],
+      filters: [{ name: "Images", extensions: ["jpg", "jpeg", "png"] }],
+    });
+    if (result.canceled || !result.filePaths.length) return null;
+    if (result.filePaths.length > MAX_THUMBNAILS)
+      throw new CoreError("INVALID_INPUT", `Choose up to ${MAX_THUMBNAILS} images at a time.`);
+    return result.filePaths.map((path) => {
+      let bytes: Buffer;
+      try {
+        const fd = openRegularFile(path, MAX_THUMBNAIL_BYTES);
+        try { bytes = readFileSync(fd); } finally { closeSync(fd); }
+      } catch {
+        throw new CoreError("INVALID_INPUT", `${basename(path)} could not be read. Choose a JPG or PNG under 8 MB.`);
+      }
+      return thumbnailFile(basename(path), bytes);
+    });
   });
   handle("getCommentsInbox", z.undefined(), () => youtube.commentsInbox());
   handle("refreshComments", refreshCommentsInput, (input) =>
