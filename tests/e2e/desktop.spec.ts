@@ -1572,6 +1572,20 @@ test("creates an AI-suggested vertical Short with real local media processing", 
   });
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
+  await page.getByText(/^Clip suggestions ·/).click();
+  const clipsAI = page.locator(".ai-provider", { hasText: "Clip suggestions" });
+  await expect(clipsAI.getByText("1 installed model found.")).toBeVisible();
+  await expect(clipsAI.locator('optgroup[label="Installed models"] option')).toHaveText("fixture-local · Ollama");
+  await expect(clipsAI.locator("optgroup").first()).toHaveAttribute("label", "Installed models");
+  await clipsAI.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/ai-provider.png" });
+  await clipsAI.getByRole("combobox", { name: "Provider" }).selectOption({ label: "Claude (Anthropic)" });
+  await expect(clipsAI.getByLabel("Base URL")).toHaveValue("https://api.anthropic.com/v1");
+  await expect(clipsAI.getByText(/runs online, so the data/)).toBeVisible();
+  await clipsAI.getByRole("combobox", { name: "Provider" }).selectOption({ label: "fixture-local · Ollama" });
+  await expect(clipsAI.getByLabel("Model", { exact: true })).toHaveValue("fixture-local");
+  await expect(clipsAI.getByLabel("Base URL")).toHaveValue("http://localhost:11434");
+  await page.getByText(/^Clip suggestions ·/).click();
   await page
     .getByRole("button", { name: "Transcribe audio with selected AI" })
     .click();

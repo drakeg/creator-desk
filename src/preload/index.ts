@@ -18,6 +18,7 @@ const core: DesktopCore = {
       ipcRenderer.invoke("core:shortsTestAI", input),
     transcribe: () => ipcRenderer.invoke("core:shortsTranscribe"),
     suggest: () => ipcRenderer.invoke("core:shortsSuggest"),
+    findLocalAI: () => ipcRenderer.invoke("core:shortsFindLocalAI"),
     saveDraft: (input: import("../shared/shorts").Clip) =>
       ipcRenderer.invoke("core:shortsSaveDraft", input),
     snapClip: (input: import("../shared/shorts").Clip) =>

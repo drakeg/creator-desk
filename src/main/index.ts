@@ -189,7 +189,7 @@ function handleImmediate(
   });
 }
 function configureIPC() {
-  registerShorts(handle, shorts, () => window!);
+  registerShorts(handle, handleImmediate, shorts, () => window!);
   handle("openGoogleSetup", openGoogleSetupInput, async (input) => {
     await shell.openExternal(googleSetupURL(input));
     return null;

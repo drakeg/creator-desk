@@ -30,8 +30,9 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 - **Pause removal:** optional at export. Cuts near-silent moments over 0.6 seconds and moves captions to match. The original is not changed.
 - **Word-by-word captions:** word times come from the speech provider, and are estimated from word length when it gives none.
 - **Since you last looked:** new comments, competitor changes and agent proposals at the top of Dashboard, from saved data.
+- **More AI providers:** presets for nine online services, native Claude support, and **Installed models** found on this computer listed first. Servers that refuse JSON mode, such as LM Studio, now work.
 - **Boundaries:** no new Google permission, API request to YouTube, dependency, database migration or paid service. Filler-word removal is not included.
-- **Open verification:** real footage with background noise, and a real speech model's word times.
+- **Open verification:** real footage with background noise, a real speech model's word times, and real accounts with each online provider.
 
 ## Release checkpoint — v0.21.0 (in progress)
 

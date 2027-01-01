@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { AI_PRESETS, fitsTask, presetFor, taskOf, type LocalAi } from "../shared/ai-providers";
 import type { AiPurpose, AiStatus, ShortsState } from "../shared/shorts";
 import type { Result } from "../shared/contracts";
 const PURPOSES: Record<AiPurpose, { title: string; permission: string }> = {
@@ -44,10 +45,55 @@ export function AIProvider({
   const [allowed, setAllowed] = useState(status?.config.allowed ?? false);
   const [context, setContext] = useState(status?.config.contextChars ?? 10000);
   const [models, setModels] = useState("");
+  const [offered, setOffered] = useState<string[]>([]);
+  const [found, setFound] = useState<LocalAi[] | null>(null);
+  const [open, setOpen] = useState(!status);
+  const [scan, setScan] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    const show = (value: LocalAi[]) => { if (active) setFound(value); };
+    void window.desktop.shorts.findLocalAI()
+      .then((result) => show(result.ok ? result.value : []))
+      .catch(() => show([]));
+    return () => { active = false; };
+  }, [open, scan]);
+  const task = taskOf(purpose);
+  const presets = AI_PRESETS.filter((item) => item.tasks.includes(task));
+  const preset = presetFor(kind, baseURL);
+  const installed = (found ?? []).flatMap((item) => {
+    const source = presets.find(({ id }) => id === item.presetId);
+    return source ? item.models.filter(({ name }) => fitsTask(name, task))
+      .map(({ name, online }) => ({ source, name, online })) : [];
+  });
+  const notes = (found ?? []).flatMap(({ presetId, state }) => {
+    const source = presets.find(({ id }) => id === presetId);
+    return !source || state === "ready" ? [] : [state === "closed"
+      ? `${source.name} is installed, but its server is off. Start it, then scan again.`
+      : `${source.name} is running and needs its API key. Choose it below and enter the key.`];
+  });
+  const current = installed.findIndex(({ source, name }) => source.id === preset?.id && name === model);
+  const chosen = installed[current];
+  const choose = (value: string) => {
+    const [group, id] = value.split(":", 2);
+    const item = group === "found" ? installed[Number(id)] : undefined;
+    const next = item?.source ?? presets.find((entry) => entry.id === id);
+    setOffered([]);
+    setModels("");
+    if (!next) {
+      setKind("compatible");
+      setURL("");
+      setModel("");
+      return;
+    }
+    setKind(next.kind);
+    setURL(next.baseURL);
+    setModel(item?.name ?? (task === "speech" ? next.modelHint ?? "" : ""));
+  };
   const [testing, setTesting] = useState(false);
   const { title, permission } = PURPOSES[purpose];
   return (
-    <details className="ai-provider" open={!status}>
+    <details className="ai-provider" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
         {title}
         {status ? ` · ${status.config.model}` : " · Not configured"}
@@ -71,27 +117,36 @@ export function AIProvider({
         }}
       >
         <div className="studio-form-grid">
-          {purpose !== "speech" && (
-            <label>
-              Provider
-              <select
-                value={kind}
-                disabled={disabled}
-                onChange={(e) => {
-                  const next = e.target.value as typeof kind;
-                  setKind(next);
-                  setURL(
-                    next === "ollama"
-                      ? "http://localhost:11434"
-                      : "http://localhost:1234/v1",
-                  );
-                }}
-              >
-                <option value="ollama">Ollama</option>
-                <option value="compatible">OpenAI-compatible</option>
-              </select>
-            </label>
-          )}
+          <div className="ai-provider-choice">
+          <label>
+            Provider
+            <select
+              value={current >= 0 ? `found:${current}` : `preset:${preset && presets.includes(preset) ? preset.id : "other"}`}
+              disabled={disabled}
+              onChange={(e) => choose(e.target.value)}
+            >
+              {installed.length > 0 && <optgroup label="Installed models">
+                {installed.map(({ source, name, online }, i) => <option value={`found:${i}`} key={`${source.id}:${name}`}>
+                  {name} · {source.name}{online ? " (runs online)" : ""}</option>)}
+              </optgroup>}
+              {(["local", "online"] as const).map((where) => <optgroup key={where}
+                label={where === "local" ? "On this computer" : "Online, with your own key"}>
+                {presets.filter((item) => item.where === where).map((item) =>
+                  <option value={`preset:${item.id}`} key={item.id}>{item.name}</option>)}
+              </optgroup>)}
+              <optgroup label="Anything else">
+                <option value="preset:other">Other OpenAI-compatible address</option>
+              </optgroup>
+            </select>
+          </label>
+            <small>{found === null ? "Looking for models on this computer…"
+              : installed.length ? `${installed.length} installed ${installed.length === 1 ? "model" : "models"} found.`
+              : task === "speech" ? "No speech models found running on this computer."
+              : "No models found running on this computer."}{" "}
+              <button type="button" className="text-button" disabled={disabled || found === null}
+                onClick={() => { setFound(null); setScan((count) => count + 1); }}>Scan again</button></small>
+            {notes.map((note) => <small key={note}>{note}</small>)}
+          </div>
           <label>
             Base URL
             <input
@@ -106,19 +161,23 @@ export function AIProvider({
             Model
             <input
               required
+              list={offered.length ? `models-${purpose}` : undefined}
               value={model}
               maxLength={200}
               disabled={disabled}
               onChange={(e) => setModel(e.target.value)}
               placeholder={
                 purpose !== "speech"
-                  ? "Your installed model name"
+                  ? preset?.where === "online" ? "The provider's model name" : "Your installed model name"
                   : "A model supporting verbose_json timestamps"
               }
             />
+            {offered.length > 0 && <datalist id={`models-${purpose}`}>
+              {offered.map((name) => <option value={name} key={name} />)}
+            </datalist>}
           </label>
           <label>
-            API key (optional)
+            API key{preset?.where === "online" ? "" : " (optional)"}
             <input
               type="password"
               autoComplete="off"
@@ -130,6 +189,7 @@ export function AIProvider({
             <small>
               {status?.hasKey
                 ? "A key is saved. Enter it again when saving; blank removes it."
+                : preset?.keys ? `Create a key at ${preset.keys}. It is stored encrypted on this computer.`
                 : "Leave blank for an unauthenticated local server."}
             </small>
           </label>
@@ -156,6 +216,10 @@ export function AIProvider({
           />
           {permission}
         </label>
+        {(preset?.where === "online" || chosen?.online) && <p className="field-note" role="note">
+          {chosen?.online ? "This model is listed by Ollama but runs on its servers" : `${preset!.name} runs online`}, so the data
+          described above leaves this computer, and the provider may charge you.
+        </p>}
         <p className="field-note">
           Only the data described above is shared, when you click the
           corresponding action. This does not grant file browsing, computer
@@ -177,13 +241,15 @@ export function AIProvider({
                   setTesting(true);
                   void window.desktop.shorts
                     .testAI({ purpose })
-                    .then((result) =>
+                    .then((result) => {
+                      setOffered(result.ok ? result.value : []);
                       setModels(
                         result.ok
-                          ? `Available models: ${result.value.join(", ") || "none reported"}`
+                          ? `Available models: ${result.value.slice(0, 100).join(", ") || "none reported"}${
+                            result.value.length > 100 ? `, and ${result.value.length - 100} more. Type in Model to search them all.` : ""}`
                           : result.error.message,
-                      ),
-                    )
+                      );
+                    })
                     .catch(() => setModels("Connection test failed."))
                     .finally(() => setTesting(false));
                 }}

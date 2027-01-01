@@ -353,3 +353,25 @@ it("asks for word times, reads them from either place, and falls back when a ser
   expect((await run()).words).toEqual([]);
   expect(asked.slice(-2)).toEqual([["segment", "word"], ["segment"]]);
 });
+it("speaks to Claude directly, and retries once without JSON mode when a server refuses it", async () => {
+  const sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
+  const { ai } = setup(async (url, init) => {
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    sent.push({ url, headers: new Headers(init.headers), body });
+    if (url.endsWith("/messages")) return Response.json({ content: [{ type: "text", text: '```json\n{"reply":"Thanks!"}\n```' }] });
+    return body.response_format ? new Response("json_schema only", { status: 400 })
+      : Response.json({ choices: [{ message: { content: '{"reply":"Local"}' } }] });
+  });
+  const context = { videoTitle: "T", comment: "Nice", replies: [], instructions: "" } as unknown as Parameters<typeof ai.draftReply>[0];
+  const save = (kind: "anthropic" | "compatible", baseURL: string, apiKey: string) =>
+    ai.save({ config: { purpose: "replies", kind, baseURL, model: "m", allowed: true }, apiKey });
+  save("anthropic", "https://api.anthropic.com/v1", "private");
+  expect(await ai.draftReply(context, new AbortController().signal)).toBe("Thanks!");
+  expect(sent[0]!.url).toBe("https://api.anthropic.com/v1/messages");
+  expect(sent[0]!.headers.get("x-api-key")).toBe("private");
+  expect(sent[0]!.headers.get("authorization")).toBeNull();
+  expect(sent[0]!.body).toMatchObject({ model: "m", messages: [{ role: "user" }] });
+  save("compatible", "http://localhost:1234/v1", "");
+  expect(await ai.draftReply(context, new AbortController().signal)).toBe("Local");
+  expect(sent).toHaveLength(3);
+});

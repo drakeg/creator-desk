@@ -65,7 +65,7 @@ export const endpoint = z
 export const aiConfig = z
   .object({
     purpose: aiPurpose,
-    kind: z.enum(["ollama", "compatible"]),
+    kind: z.enum(["ollama", "compatible", "anthropic"]),
     baseURL: endpoint,
     model: z
       .string()
@@ -122,6 +122,8 @@ export interface ShortsAPI {
   testAI(input: {
     purpose: AiPurpose;
   }): Promise<import("./contracts").Result<string[]>>;
+  /** Looks for AI apps and models already on this computer. */
+  findLocalAI(): Promise<import("./contracts").Result<import("./ai-providers").LocalAi[]>>;
   transcribe(): Promise<import("./contracts").Result<ShortsState>>;
   suggest(): Promise<import("./contracts").Result<ShortsState>>;
   /** Moves a clip's edges to whole sentences and saves it as the draft. */

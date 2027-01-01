@@ -527,9 +527,9 @@ export function ShortsStudio() {
       <section className="studio-providers">
         <h3>Choose your AI and its access</h3>
         <p>
-          Use local Ollama for transcript analysis, or a compatible hosted/local
-          server. Speech needs a transcription endpoint that returns timed
-          segments. No provider is selected automatically.
+          Models already on this computer are listed first. Online providers need your
+          own key. Speech needs a transcription service that returns timed segments.
+          Nothing is sent until you choose a provider and allow it.
         </p>
         {(["clips", "speech"] as const).map((purpose) => (
           <AIProvider
