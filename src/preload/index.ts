@@ -20,6 +20,8 @@ const core: DesktopCore = {
     suggest: () => ipcRenderer.invoke("core:shortsSuggest"),
     saveDraft: (input: import("../shared/shorts").Clip) =>
       ipcRenderer.invoke("core:shortsSaveDraft", input),
+    snapClip: (input: import("../shared/shorts").Clip) =>
+      ipcRenderer.invoke("core:shortsSnapClip", input),
     exportClip: (input: import("../shared/shorts").Clip) =>
       ipcRenderer.invoke("core:shortsExport", input),
     cancel: () => ipcRenderer.invoke("core:shortsCancel"),
@@ -53,6 +55,8 @@ const core: DesktopCore = {
   cancelChannelSync: () => ipcRenderer.invoke("core:cancelChannelSync"),
   openResearchVideo: (input) => ipcRenderer.invoke("core:openResearchVideo", input),
   researchVideos: (input) => ipcRenderer.invoke("core:researchVideos", input),
+  getCatchUp: () => ipcRenderer.invoke("core:getCatchUp"),
+  markCaughtUp: (input) => ipcRenderer.invoke("core:markCaughtUp", input),
   listIdeas: () => ipcRenderer.invoke("core:listIdeas"),
   saveIdea: (input) => ipcRenderer.invoke("core:saveIdea", input),
   removeIdea: (input) => ipcRenderer.invoke("core:removeIdea", input),

@@ -8,6 +8,7 @@ import { validateAudienceCache } from "../youtube/audience";
 import { validateIdeas } from "./ideas";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { validateLastLook } from "./catch-up";
 import { channelSnapshot, historyPointer } from "../../shared/youtube";
 import { appearance, CoreError } from "../../shared/contracts";
 import { descriptionRules, savedOptimizationDraft } from "../../shared/optimization";
@@ -135,6 +136,7 @@ export function checkDatabase(db: DatabaseSync) {
   validateYouTubeChanges(db, workspaces);
   validateAudienceCache(db, workspaces);
   validateIdeas(db, workspaces);
+  validateLastLook(db, workspaces);
   validateDraftVersions(db, workspaces);
   validateCompetitors(db, workspaces);
   validateComments(db, workspaces);

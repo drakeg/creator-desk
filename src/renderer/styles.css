@@ -1724,6 +1724,7 @@ dialog {
 .channel-sync .youtube-actions {
   margin: 0;
 }
+.catch-up { margin-bottom: 24px; }
 .channel-totals {
   font-size: 13px;
   line-height: 1.7;

@@ -273,6 +273,7 @@ export default function App() {
             <Dashboard
               key={selected?.id}
               openSettings={() => navigate("Settings")}
+              open={navigate}
             />
           )}
         </main>

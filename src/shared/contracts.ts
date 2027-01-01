@@ -66,6 +66,8 @@ export interface DesktopCore {
   useAppGoogleClient(): Promise<Result<YouTubeState>>;
   openResearchVideo(input: { videoId: string }): Promise<Result<null>>;
   researchVideos(input: import("./research").ResearchInput): Promise<Result<import("./research").ResearchResults>>;
+  getCatchUp(): Promise<Result<import("./catch-up").CatchUp>>;
+  markCaughtUp(input: import("./catch-up").LastLook): Promise<Result<import("./catch-up").LastLook>>;
   listIdeas(): Promise<Result<import("./ideas").IdeaRecord[]>>;
   saveIdea(input: import("./ideas").SaveIdeaInput): Promise<Result<import("./ideas").IdeaRecord[]>>;
   removeIdea(input: { id: string }): Promise<Result<import("./ideas").IdeaRecord[]>>;

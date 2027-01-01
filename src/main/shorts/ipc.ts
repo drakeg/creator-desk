@@ -77,6 +77,7 @@ export function registerShorts(
   handle("shortsSuggest", z.undefined(), () => shorts.suggest());
   handle("shortsUpdateCue", updateCueInput, (input) => shorts.updateCue(input));
   handle("shortsSaveDraft", clip, (input) => shorts.saveDraft(input));
+  handle("shortsSnapClip", clip, (input) => shorts.snapClip(input));
   handle("shortsCancel", z.undefined(), () => shorts.cancel());
   handle("shortsExport", clip, async (input) => {
     const value = clip.parse(input);
