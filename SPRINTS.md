@@ -23,7 +23,13 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
-## Comments inbox increment (in review, after v0.17.0)
+## Release checkpoint — v0.18.0 (prepared, not yet published)
+
+- **Scope:** Minor release with the comments inbox ([#183](https://github.com/drakeg/creator-desk/pull/183)) and confirmed replies with opt-in checks ([#186](https://github.com/drakeg/creator-desk/pull/186)).
+- **Publishing:** Merging the version bump to `main` publishes the release once all four native builds pass. Verify the seven downloads and `SHA256SUMS.txt` on the release page before calling it complete.
+- **Open verification:** Live posting and checks. Issues [#48](https://github.com/drakeg/creator-desk/issues/48) and [#49](https://github.com/drakeg/creator-desk/issues/49) stay open until the owner confirms them on a real channel.
+
+## Comments inbox increment (merged in [#183](https://github.com/drakeg/creator-desk/pull/183), for v0.18.0)
 
 - **Full replies ([#84](https://github.com/drakeg/creator-desk/issues/84), [#48](https://github.com/drakeg/creator-desk/issues/48)):** **Show all replies** reads up to 500 replies for one thread and settles an unknown response status. The answer is kept until the conversation changes.
 - **History:** a refresh can load the newest 100, 300 or 500 threads. A shorter refresh keeps older saved threads and labels them as not rechecked.
