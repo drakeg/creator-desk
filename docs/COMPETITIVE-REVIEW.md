@@ -57,7 +57,7 @@ Creator Desk's differences are signed-in channel data in an installed app, no se
 | openoutlier | Every post as a multiple of its account's median, best days and times | Badges on the post itself, number tiles and a day by hour heat map. Slots with few posts are not ranked |
 | Open-Tube-SEO | Title, description and tag score | Side panel on YouTube with an 18-point checklist |
 
-**Used here:** the change digest, one multiplier per row, and "not enough data" instead of a guess. **Left out:** combined 0–100 scores and estimated earnings, because neither can be checked. **Worth adding:** a "since you last looked" card at the top of Dashboard, and posting times from the creator's own uploads.
+**Used here:** the change digest, one multiplier per row, and "not enough data" instead of a guess. **Left out:** combined 0–100 scores and estimated earnings, because neither can be checked. **Added since:** a "since you last looked" card at the top of Dashboard. **Worth adding:** posting times from the creator's own uploads.
 
 ## How ViralMint makes Shorts
 
@@ -74,8 +74,9 @@ The creator can also mark clips by hand on a timeline that shows the video's own
 | --- | --- |
 | Transcript, AI moments, captions, export | Included |
 | Whole picture over a blurred background | Added in this update |
-| Sentence-aware edges, no overlapping suggestions | Next. Suggestions already start and end on caption lines |
-| Silence and filler removal, word-by-word captions | Next, needs word times |
+| Sentence-aware edges, no overlapping suggestions | Included |
+| Silence removal, word-by-word captions | Included |
+| Filler word removal | Not planned yet |
 | Timeline with video frames | Planned |
 | Following the speaker | [#73](https://github.com/drakeg/creator-desk/issues/73). ViralMint does not do this either |
 

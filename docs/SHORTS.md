@@ -12,6 +12,12 @@ Choose MP4/MOV/M4V or WebM, up to six hours / 20 GB. One source draft is retaine
 
 Trim 1–180 seconds. Fill crops to a vertical frame with a horizontal focus control; Whole video keeps the entire picture, over a blurred copy of itself or with black bars. The preview shows black bars for both. Preview uses the source codec and framing; unsupported playback codecs may still export through FFmpeg. Export produces 720×1280, 30 fps H.264/AAC MP4. Optional burned captions require subtitle support; timed captions also produce a uniquely named SRT sidecar so an existing adjacent subtitle file is never silently overwritten. Review exported captions before publishing.
 
+## Tighten a clip
+
+- **Move to whole sentences** moves each edge to a nearby sentence, up to 12 seconds away. It uses the transcript's punctuation, or pauses of 0.8 seconds or more when there is none, and never makes a clip longer than 180 seconds. AI suggestions are moved the same way.
+- **Remove pauses from the export** cuts moments quieter than -35 dB that last longer than 0.6 seconds, and leaves 0.15 seconds on each side. Captions and the SRT sidecar move to match. Steady noise, such as an engine, wind or music, is not a pause. The preview still plays the pauses, and the result message says how much was removed.
+- **Caption style → Word by word** shows up to four words at a time and colours the one being said. Word times come from the speech provider when it returns them. Imported captions, and captions you edit, are timed by word length.
+
 ## Find moments and correct captions
 
 Open **Review timed transcript** after importing captions or transcribing audio. Search wording across the entire transcript; results display at most 50 captions per page. **Play** previews that caption in the existing player. **Start here** and **End here** use a caption's timing as a trim boundary. A valid opposite boundary stays in place; if it would produce a clip outside 1–180 seconds, it adjusts to fit up to 60 seconds within the source. Choose **Save clip draft** to preserve those trim changes.
@@ -23,7 +29,7 @@ Open **Review timed transcript** after importing captions or transcribing audio.
 In Studio → Choose your AI and its access:
 
 - **Clip suggestions:** choose Ollama or an OpenAI-compatible chat service, enter its base URL and installed/available model name, and optionally an API key. Ollama defaults to `http://localhost:11434`; compatible service base URLs generally include `/v1`. No model is selected or downloaded automatically.
-- **Speech transcription:** choose an OpenAI-compatible transcription endpoint and a model supporting `verbose_json` with timed segments. Where supported, `whisper-1` is an example; a text-only chat model cannot perform this step. Local speech servers must expose the compatible `/audio/transcriptions` API. This can be independent of the model used for clip suggestions.
+- **Speech transcription:** choose an OpenAI-compatible transcription endpoint and a model supporting `verbose_json` with timed segments. Creator Desk also asks for word times and carries on without them if the server does not support that. Where supported, `whisper-1` is an example; a text-only chat model cannot perform this step. Local speech servers must expose the compatible `/audio/transcriptions` API. This can be independent of the model used for clip suggestions.
 - Grant transcript or audio access separately. Saving/testing a connection does not upload a transcript or audio. Test saved connection lists models; enter an exact model name. A server without a models-list endpoint may still support transcription.
 - Enter a key whenever saving a provider that needs authentication. A blank key explicitly removes the prior key. Keys use OS protected storage, never return to the renderer, and are excluded from backups. Linux needs an unlocked system keyring when saving a key; unauthenticated local services do not need one.
 - Credentials are bound to the exact saved endpoint. Restoring configuration for a different endpoint cannot silently send an old key there. HTTPS is required except for HTTP on localhost/loopback.
@@ -32,7 +38,7 @@ In Studio → Choose your AI and its access:
 
 Alternatively, import UTF-8 SRT or WebVTT captions and use Ollama for a fully local transcript-to-clips workflow. Ollama chat models do not automatically gain access to your video or microphone. Timed transcripts are limited to 10,000 cues / 240,000 text characters.
 
-**Suggest clips with selected AI** sends transcript batches to the configured clip model. Adjust characters per request for the model's context capacity (2,000–24,000, default 10,000). Large transcripts may require multiple requests. A model's context/token limits can still require smaller batches. The model selects cue IDs; the app validates IDs, duration, and source bounds. It has no tools, file browsing, shell access, or publishing permissions. AI scores are subjective ranking hints and are not shown as performance predictions. Up to eight suggestions are offered; choose one, edit its timing/framing, and export explicitly.
+**Suggest clips with selected AI** sends transcript batches to the configured clip model. Adjust characters per request for the model's context capacity (2,000–24,000, default 10,000). Large transcripts may require multiple requests. A model's context/token limits can still require smaller batches. The model selects cue IDs; the app validates IDs, duration, and source bounds. It has no tools, file browsing, shell access, or publishing permissions. AI scores are subjective ranking hints and are not shown as performance predictions. Up to eight suggestions that do not overlap are offered; choose one, edit its timing/framing, and export explicitly.
 
 ## Storage and recovery
 

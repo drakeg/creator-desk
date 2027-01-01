@@ -23,6 +23,16 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
+## Cleaner Shorts and catch-up increment (in review, after v0.21.0)
+
+- **Sentence-aware edges:** suggested clips start and end on whole sentences, and **Move to whole sentences** does the same for a clip set by hand. Uses punctuation, or pauses when there is none.
+- **No overlapping suggestions:** when two share video, only the higher-ranked one is offered.
+- **Pause removal:** optional at export. Cuts near-silent moments over 0.6 seconds and moves captions to match. The original is not changed.
+- **Word-by-word captions:** word times come from the speech provider, and are estimated from word length when it gives none.
+- **Since you last looked:** new comments, competitor changes and agent proposals at the top of Dashboard, from saved data.
+- **Boundaries:** no new Google permission, API request to YouTube, dependency, database migration or paid service. Filler-word removal is not included.
+- **Open verification:** real footage with background noise, and a real speech model's word times.
+
 ## Release checkpoint — v0.21.0 (in progress)
 
 - **Scope:** Minor release with comment insights, chapters, competitor alerts, agent access and the blurred Shorts background ([#192](https://github.com/drakeg/creator-desk/pull/192)).
