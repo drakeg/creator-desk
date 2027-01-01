@@ -114,7 +114,7 @@ export function SourceText({ source }: { source: IdeaSource }) {
 /** Lets a discovery screen turn a public video into an idea without leaving the page. */
 export function useIdeaCapture() {
   const [ideas, setIdeas] = useState<IdeaRecord[]>([]);
-  const [source, setSource] = useState<IdeaSource | null>(null);
+  const [initial, setInitial] = useState<IdeaDraft | null>(null);
   const [saved, setSaved] = useState(false);
   useEffect(() => {
     let active = true;
@@ -129,14 +129,16 @@ export function useIdeaCapture() {
         idea.sources.some((item) => item.videoId === video.videoId)).length;
       return <>
         <button type="button" className="button primary"
-          onClick={() => { setSaved(false); setSource(video); }}>Save an idea</button>
+          onClick={() => { setSaved(false); setInitial(emptyIdea([video])); }}>Save an idea</button>
         {uses > 0 && <span className="field-note">Used in {uses} saved {uses === 1 ? "idea" : "ideas"}</span>}
       </>;
     },
+    /** Starts an idea from something other than a video, such as what viewers ask for. */
+    start: (notes: string) => { setSaved(false); setInitial({ ...emptyIdea(), notes: notes.slice(0, 2000) }); },
     editor: <>
       {saved && <p role="status">Idea saved. Find it in Projects.</p>}
-      {source && <IdeaEditor initial={emptyIdea([source])} onClose={() => setSource(null)}
-        onSaved={(next) => { setIdeas(next); setSource(null); setSaved(true); }} />}
+      {initial && <IdeaEditor initial={initial} onClose={() => setInitial(null)}
+        onSaved={(next) => { setIdeas(next); setInitial(null); setSaved(true); }} />}
     </>,
   };
 }

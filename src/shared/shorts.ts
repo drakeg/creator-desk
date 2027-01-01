@@ -24,7 +24,7 @@ export const clip = z
     title: z.string().trim().min(1).max(100),
     reason: z.string().max(500).default(""),
     focus: z.number().min(0).max(1).default(0.5),
-    fit: z.enum(["crop", "fit"]).default("crop"),
+    fit: z.enum(["crop", "fit", "blur"]).default("crop"),
     captions: z.boolean().default(false),
   })
   .strict()

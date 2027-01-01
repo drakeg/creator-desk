@@ -23,11 +23,21 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
-## Release checkpoint — v0.20.0 (in preparation, January 1, 2027)
+## Channel insight and agent access increment (in review, after v0.20.0)
+
+- **What viewers ask for:** questions, requests and problems in saved comments, and topics raised by at least three viewers, each linked to its comments. Word rules on the computer, no AI.
+- **Chapters:** drafts from an SRT or VTT file, from the longest pauses or the creator's own AI provider. Times come only from the file, and the list goes into the local description draft.
+- **Competitors:** views per hour between checks, a list of new uploads, breakouts, speeding-up videos and title or thumbnail changes, and opt-in checks every 6, 12 or 24 hours with a desktop notification. The daily limit is now 80 checks, 15 of them kept for manual use.
+- **Agents:** named keys for Paperclip or other local AI agents, read only or read and suggest, with an activity list. See [agent access](docs/AGENT-ACCESS.md).
+- **Shorts:** whole picture over a blurred background.
+- **Boundaries:** no new Google permission, dependency, database migration or paid service. Agents cannot publish, reply, delete or change settings.
+- **Open verification:** a real channel's comments and watchlist, a real AI model, and a real Paperclip agent. CI uses synthetic data.
+
+## Release checkpoint — v0.20.0 (published January 1, 2027)
 
 - **Scope:** Minor release with saved performance, change results, draft versions and thumbnail comparison ([#190](https://github.com/drakeg/creator-desk/pull/190)).
 - **Release safety:** only the commit that changes the version can publish it, each `main` commit has its own build queue, and the runner retry also covers a release build with later merges behind it.
-- **Gate:** Published only after all four native builds pass on `main` and the seven downloads match `SHA256SUMS.txt`.
+- **Published:** [v0.20.0](https://github.com/drakeg/creator-desk/releases/tag/v0.20.0) from `a94a92d`, with all four native builds green. All seven downloads match `SHA256SUMS.txt`.
 - **Open verification:** a real channel's Reach and Retention data.
 
 ## Saved performance increment (merged in [#190](https://github.com/drakeg/creator-desk/pull/190), for v0.20.0)

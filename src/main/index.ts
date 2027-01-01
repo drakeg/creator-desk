@@ -2,6 +2,8 @@ import {
   app,
   protocol,
   BrowserWindow,
+  nativeImage,
+  Notification,
   dialog,
   ipcMain,
   Menu,
@@ -34,7 +36,15 @@ import { removeDraftVersionInput, saveDraftVersionInput } from "../shared/draft-
 import { MAX_THUMBNAILS, MAX_THUMBNAIL_BYTES } from "../shared/thumbnails";
 import { thumbnailFile } from "./thumbnails";
 import { saveIdeaInput, ideaIdInput } from "../shared/ideas";
-import { addCompetitorInput, competitorIdInput } from "../shared/competitors";
+import {
+  addCompetitorInput, competitorIdInput, pictureFingerprint, setCompetitorChecksInput,
+} from "../shared/competitors";
+import { CompetitorChecks } from "./youtube/competitor-checks";
+import { AGENT_PORT, agentKeyIdInput, createAgentKeyInput, setAgentAccessInput, type AgentAccessState } from "../shared/agents";
+import { AgentAccess } from "./agents/access";
+import { AgentServer } from "./agents/server";
+import { runAgentTool } from "./agents/tools";
+import { suggestChaptersInput } from "../shared/chapters";
 import { dailySyncInput } from "../shared/youtube";
 import { researchInput } from "../shared/research";
 import { descriptionRules, optimizationRequest, approvedMetadataUpdate, savedOptimizationDraftRequest, saveOptimizationDraftRequest } from "../shared/optimization";
@@ -93,6 +103,9 @@ let backups: Backups;
 let reports: Reports;
 let youtube: YouTube;
 let checks: CommentChecks;
+let competitorChecks: CompetitorChecks;
+let agents: AgentAccess;
+let agentServer: AgentServer;
 let replyDraft: AbortController | null = null;
 let suggesting: AbortController | null = null;
 let shorts: Shorts;
@@ -130,6 +143,20 @@ function handle(
     return next;
   });
 }
+const competitors = () => new Competitors(store, () => youtube.publicReader());
+/** Runs something in the same queue as the creator's own actions. */
+function enqueue<T>(operation: () => Promise<T>): Promise<T> {
+  const next = operations.then(() => {
+    if (closing) throw new CoreError("CANCELLED", "The app is closing.");
+    return operation();
+  });
+  operations = next.catch(() => {});
+  return next;
+}
+const agentState = (): AgentAccessState => ({
+  enabled: agents.enabled, running: agentServer.running, address: agentServer.address, error: agentServer.error,
+  keys: agents.keys(), activity: agents.activity(), youtubeReadsLeft: agents.youtubeReadsLeft(),
+});
 /** Stops work that is not part of the operation queue or that the creator is not waiting for. */
 function cancelBackground() {
   youtube.cancelAll();
@@ -199,7 +226,31 @@ function configureIPC() {
   handle("listIdeas", z.undefined(), () => new Ideas(store).list());
   handle("saveIdea", saveIdeaInput, (input) => new Ideas(store).save(saveIdeaInput.parse(input)));
   handle("removeIdea", ideaIdInput, (input) => new Ideas(store).remove(ideaIdInput.parse(input)));
-  const competitors = () => new Competitors(store, () => youtube.publicReader());
+  handle("markCompetitorEventsSeen", z.undefined(), () => competitors().markSeen());
+  handleImmediate("getCompetitorChecks", z.undefined(), () => competitorChecks.state());
+  handle("setCompetitorChecks", setCompetitorChecksInput, (input) => {
+    const result = competitorChecks.set(input);
+    void competitorChecks.tick().catch(() => {});
+    return result;
+  });
+  handle("getAgentAccess", z.undefined(), () => agentState());
+  handle("setAgentAccess", setAgentAccessInput, async (input) => {
+    const { enabled } = setAgentAccessInput.parse(input);
+    agents.setEnabled(enabled);
+    await agentServer.stop();
+    if (enabled) await agentServer.start();
+    return agentState();
+  });
+  handle("createAgentKey", createAgentKeyInput, (input) => {
+    const { selectedWorkspaceId, workspaces } = store.state();
+    const workspace = workspaces.find((item) => item.id === selectedWorkspaceId);
+    if (!workspace) throw new CoreError("INVALID_INPUT", "Select a channel first.");
+    return { key: agents.create(createAgentKeyInput.parse(input), workspace), state: agentState() };
+  });
+  handle("removeAgentKey", agentKeyIdInput, (input) => {
+    agents.remove(agentKeyIdInput.parse(input).id);
+    return agentState();
+  });
   handle("listCompetitors", z.undefined(), () => competitors().list());
   handle("addCompetitor", addCompetitorInput, (input) => competitors().add(input));
   handle("refreshCompetitor", competitorIdInput, (input) => competitors().refresh(input));
@@ -234,6 +285,16 @@ function configureIPC() {
       suggesting = null;
     }
   });
+  handleImmediate("suggestChapters", suggestChaptersInput, async (input) => {
+    if (suggesting) throw new CoreError("INVALID_INPUT", "Suggestions are already being prepared.");
+    const controller = new AbortController();
+    suggesting = controller;
+    try {
+      return await shorts.ai.suggestChapters(suggestChaptersInput.parse(input), controller.signal);
+    } finally {
+      suggesting = null;
+    }
+  });
   handleImmediate("cancelSuggestions", z.undefined(), () => {
     suggesting?.abort();
     return null;
@@ -253,11 +314,13 @@ function configureIPC() {
     } catch {
       throw new CoreError("INVALID_INPUT", "That transcript could not be read. Choose a file under 2 MB.");
     }
-    if (/\.(srt|vtt)$/i.test(path)) text = parseTranscript(text, Infinity).map(cue => cue.text).join("\n");
+    // Only a timed file can place chapters. Plain text has no times to use.
+    const cues = /\.(srt|vtt)$/i.test(path) ? parseTranscript(text, Infinity) : [];
+    if (cues.length) text = cues.map(cue => cue.text).join("\n");
     text = text.replace(/^\uFEFF/, "").trim();
     if (!text || text.includes("\0") || text.length > MAX_TRANSCRIPT)
       throw new CoreError("INVALID_INPUT", "Choose a text transcript of 240,000 characters or fewer.");
-    return { name: basename(path), text };
+    return { name: basename(path), text, cues };
   });
   handle("reviewChannelMetadata", reviewChannelInput, (input) => youtube.reviewChannelMetadata(input));
   handle("getDescriptionRules", z.undefined(), () => store.descriptionRules());
@@ -492,6 +555,7 @@ function openWindow() {
     if (closing) return;
     closing = true;
     cancelBackground();
+    void agentServer.stop();
     void operations.finally(async () => {
       await shorts.close();
       try {
@@ -544,16 +608,27 @@ else {
         undefined,
         loadAppClient(join(__dirname, "google-client.json")),
       );
-      checks = new CommentChecks(store, youtube, (operation) => {
-        const next = operations.then(async () => {
-          if (!closing) await operation();
-        });
-        operations = next.catch(() => {});
-        return next;
+      youtube.fingerprint = (image) => pictureFingerprint(
+        nativeImage.createFromBuffer(image).resize({ width: 9, height: 8, quality: "best" }).toBitmap());
+      checks = new CommentChecks(store, youtube, enqueue);
+      competitorChecks = new CompetitorChecks(store, youtube, competitors, enqueue, (events, list) => {
+        if (!Notification.isSupported()) return;
+        const channel = list.channels.find((item) => item.channelId === events[0]!.channelId)?.title ?? "A watched channel";
+        new Notification({
+          title: `${channel}: ${events.length} ${events.length === 1 ? "change" : "changes"}`,
+          body: events[0]!.title,
+        }).show();
       });
+      agents = new AgentAccess(store.root);
+      agentServer = new AgentServer(agents, (name, input, key) => enqueue(() => runAgentTool(name, input, key, {
+        store, youtube, competitors, useYouTube: () => agents.useYouTube(),
+      })), app.getVersion(), Number(process.env.CREATOR_DESK_AGENT_PORT) || AGENT_PORT);
+      if (agents.enabled) void agentServer.start();
       // Checks stop with the app. There is no background service.
       setInterval(() => {
-        if (!closing) void checks.tick().catch(() => {});
+        if (closing) return;
+        void checks.tick().catch(() => {});
+        void competitorChecks.tick().catch(() => {});
       }, 30_000);
       shorts = new Shorts(store, new AI(store, vault));
       protocol.handle("creator-media", (request) => shorts.response(request));
@@ -630,6 +705,7 @@ else {
     if (!window && store) {
       closing = false;
       shutdownReady = false;
+      if (agents.enabled) void agentServer.start();
       openWindow();
     }
   });

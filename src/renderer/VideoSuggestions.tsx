@@ -4,10 +4,12 @@ import {
   addToDescription, checkTags, MAX_TAGS_LENGTH, MAX_TRANSCRIPT, removeTag, splitTags, tagsLength,
   type SuggestionKind, type Suggestions,
 } from "../shared/suggestions";
-import type { AiStatus } from "../shared/shorts";
+import type { AiStatus, Cue } from "../shared/shorts";
+import { Chapters } from "./Chapters";
 
 /** Kept while the app is open, never saved to disk. */
 const transcripts = new Map<string, string>();
+const timings = new Map<string, Cue[]>();
 const IMPROVES = { clarity: "Clearer", specificity: "More specific", hook: "Stronger hook" };
 const LABELS: Record<SuggestionKind, string> = {
   titles: "Suggest titles", description: "Draft a description", tags: "Suggest tag changes",
@@ -22,6 +24,7 @@ export function VideoSuggestions({ video, draft, provider, disabled, edit }: {
   edit: (field: keyof OptimizationDraft, value: string) => void;
 }) {
   const [transcript, setTranscript] = useState(() => transcripts.get(video.videoId) ?? "");
+  const [cues, setCues] = useState(() => timings.get(video.videoId) ?? []);
   const [instructions, setInstructions] = useState("");
   const [busy, setBusy] = useState<SuggestionKind | "file" | "">("");
   const [error, setError] = useState("");
@@ -47,6 +50,11 @@ export function VideoSuggestions({ video, draft, provider, disabled, edit }: {
     if (value.trim()) transcripts.set(video.videoId, value);
     else transcripts.delete(video.videoId);
   }
+  function changeTimings(value: Cue[]) {
+    setCues(value);
+    if (value.length) timings.set(video.videoId, value);
+    else timings.delete(video.videoId);
+  }
   async function suggest(kind: SuggestionKind) {
     setBusy(kind); setError(""); setNotice("");
     try {
@@ -63,7 +71,9 @@ export function VideoSuggestions({ video, draft, provider, disabled, edit }: {
       const r = await window.desktop.chooseVideoTranscript();
       if (!active.current) return;
       if (!r.ok) setError(r.error.message);
-      else if (r.value) { changeTranscript(r.value.text); setNotice(`Added ${r.value.name}.`); }
+      else if (r.value) {
+        changeTranscript(r.value.text); changeTimings(r.value.cues); setNotice(`Added ${r.value.name}.`);
+      }
     } catch { if (active.current) setError("That transcript could not be opened."); }
     finally { if (active.current) setBusy(""); }
   }
@@ -87,6 +97,9 @@ export function VideoSuggestions({ video, draft, provider, disabled, edit }: {
           onClick={() => use("tags", removeTag(draft.tags, item.tag), `Removed “${item.tag}” from your draft.`)}>Remove</button>
       </li>)}
     </ul>}
+    <Chapters key={`${video.videoId}:${cues.length}`} video={video} cues={cues} description={draft.description} allowed={allowed}
+      disabled={disabled || !!busy} choosing={busy === "file"} choose={() => void choose()}
+      onUse={(text, done) => use("description", text, done)}/>
     <h4>Suggestions from your AI provider</h4>
     {!allowed ? <p className="field-note">To get title, description and tag suggestions, set up a provider under
       “Video suggestions” at the top of this page. You can edit everything below without one.</p> : <>
@@ -103,7 +116,7 @@ export function VideoSuggestions({ video, draft, provider, disabled, edit }: {
         <div className="youtube-actions">
           <button type="button" className="button secondary" disabled={!!busy} onClick={() => void choose()}>Choose SRT, VTT or text file</button>
           {transcript && <button type="button" className="button secondary" disabled={working}
-            onClick={() => changeTranscript("")}>Clear transcript</button>}
+            onClick={() => { changeTranscript(""); changeTimings([]); }}>Clear transcript</button>}
         </div>
         <p className="field-note">In YouTube Studio, open the video's Subtitles page to download one. It is kept only until you close the app.</p>
       </details>

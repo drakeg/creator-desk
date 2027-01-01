@@ -1,10 +1,13 @@
+import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { CoreError } from "../../shared/contracts";
 import {
-  addCompetitorInput, competitorIdInput, competitorRecord, parseChannelReference,
-  COMPETITOR_CHECKS_PER_DAY, COMPETITOR_VIDEOS, MAX_COMPETITORS, SNAPSHOT_DAYS,
-  type ChannelReference, type CompetitorList, type CompetitorRecord,
+  addCompetitorInput, addReading, competitorChanges, competitorCheckSetting, competitorEvent, competitorIdInput,
+  competitorRecord, competitorTrack, parseChannelReference, samePicture, viewRate,
+  COMPETITOR_CHECKS_PER_DAY, COMPETITOR_VIDEOS, MAX_COMPETITORS, MAX_COMPETITOR_EVENTS, MAX_THUMBNAILS,
+  SNAPSHOT_DAYS, THUMBNAIL_VIDEOS,
+  type ChannelReference, type CompetitorEvent, type CompetitorList, type CompetitorRecord, type CompetitorTrack,
 } from "../../shared/competitors";
 import type { Store } from "../storage/store";
 import { GoogleError } from "./http";
@@ -12,6 +15,9 @@ import { youtubeDurationSeconds } from "./report-data";
 
 const MAX_CHARACTERS = 9500;
 const keyOf = (workspace: string, channel: string) => `competitor:${workspace}:${channel}`;
+const trackKey = (workspace: string, channel: string) => `competitor-track:${workspace}:${channel}`;
+const eventKey = (workspace: string, id: string) => `competitor-event:${workspace}:${id}`;
+export const COMPETITOR_CHECKS = "competitor-checks:";
 const invalid = () => new CoreError("INVALID_BACKUP", "A saved competitor channel is invalid.");
 function readCompetitors(db: DatabaseSync, workspaceId?: string): CompetitorRecord[] {
   return db.prepare("SELECT key,value FROM settings WHERE key LIKE ? ORDER BY key")
@@ -23,6 +29,21 @@ function readCompetitors(db: DatabaseSync, workspaceId?: string): CompetitorReco
       return parsed.data;
     });
 }
+function readRows<T>(db: DatabaseSync, prefix: string, schema: z.ZodType<T>, keyFor: (value: T) => string): T[] {
+  return db.prepare("SELECT key,value FROM settings WHERE substr(key,1,?)=? ORDER BY key")
+    .all(prefix.length, prefix).map((row) => {
+      let decoded: unknown;
+      try { decoded = JSON.parse(String(row.value)); } catch { throw invalid(); }
+      const parsed = schema.safeParse(decoded);
+      if (!parsed.success || row.key !== keyFor(parsed.data)) throw invalid();
+      return parsed.data;
+    });
+}
+const readTracks = (db: DatabaseSync, workspaceId = ""): CompetitorTrack[] =>
+  readRows(db, `competitor-track:${workspaceId}`, competitorTrack, (value) => trackKey(value.workspaceId, value.channelId));
+const readEvents = (db: DatabaseSync, workspaceId = ""): CompetitorEvent[] =>
+  readRows(db, `competitor-event:${workspaceId}`, competitorEvent, (value) => eventKey(value.workspaceId, value.id))
+    .sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
 export function validateCompetitors(db: DatabaseSync, workspaces: { id: string }[]) {
   const counts = new Map(workspaces.map((workspace) => [workspace.id, 0]));
   for (const record of readCompetitors(db)) {
@@ -30,6 +51,17 @@ export function validateCompetitors(db: DatabaseSync, workspaces: { id: string }
     if (count === undefined || count >= MAX_COMPETITORS) throw invalid();
     counts.set(record.workspaceId, count + 1);
   }
+  const watched = new Set(readCompetitors(db).map((record) => keyOf(record.workspaceId, record.channelId)));
+  const events = new Map<string, number>();
+  for (const { workspaceId, channelId } of readTracks(db))
+    if (!watched.has(keyOf(workspaceId, channelId))) throw invalid();
+  for (const { workspaceId, channelId } of readEvents(db)) {
+    const count = (events.get(workspaceId) ?? 0) + 1;
+    if (!watched.has(keyOf(workspaceId, channelId)) || count > MAX_COMPETITOR_EVENTS) throw invalid();
+    events.set(workspaceId, count);
+  }
+  for (const { workspaceId } of readRows(db, COMPETITOR_CHECKS, competitorCheckSetting, (value) => COMPETITOR_CHECKS + value.workspaceId))
+    if (!counts.has(workspaceId)) throw invalid();
 }
 
 const count = z.string().regex(/^\d+$/).transform(Number)
@@ -69,6 +101,8 @@ const videoPage = z.object({
 export interface PublicReader {
   ownChannelId: string;
   get(resource: "channels" | "playlistItems" | "videos", params: Record<string, string>): Promise<unknown>;
+  /** Fingerprint of a video's current thumbnail. Costs no API quota; null when unavailable. */
+  thumbnail?(videoId: string): Promise<string | null>;
   /** Throws when the selected channel or connection changed during the request. */
   assertCurrent(): void;
 }
@@ -104,13 +138,37 @@ export class Competitors {
       this.store.transaction(() => {
         for (const record of expired)
           this.put(keyOf(workspaceId, record.channelId), JSON.stringify({ ...record, snapshot: null }));
+        for (const record of expired) this.drop(trackKey(workspaceId, record.channelId));
       });
       records = readCompetitors(this.store.db, workspaceId);
     }
+    let events = readEvents(this.store.db, workspaceId);
+    const old = events.filter((event, i) => i >= MAX_COMPETITOR_EVENTS || Date.parse(event.at) < oldest);
+    if (old.length) {
+      this.store.transaction(() => { for (const event of old) this.drop(eventKey(workspaceId, event.id)); });
+      events = events.filter((event) => !old.includes(event));
+    }
+    const rates = Object.fromEntries(readTracks(this.store.db, workspaceId).flatMap((track) =>
+      track.videos.flatMap((video) => {
+        const rate = viewRate(video.points);
+        return rate ? [[video.id, rate]] : [];
+      })));
     return {
+      rates, events,
       channels: records.sort((a, b) => a.title.localeCompare(b.title) || a.channelId.localeCompare(b.channelId)),
       checksRemainingToday: COMPETITOR_CHECKS_PER_DAY - this.checksUsed(workspaceId),
     };
+  }
+  private drop(key: string) {
+    this.store.db.prepare("DELETE FROM settings WHERE key=?").run(key);
+  }
+  markSeen(): CompetitorList {
+    const workspaceId = this.workspace();
+    this.store.transaction(() => {
+      for (const event of readEvents(this.store.db, workspaceId)) if (!event.seen)
+        this.put(eventKey(workspaceId, event.id), JSON.stringify({ ...event, seen: true }));
+    });
+    return this.list();
   }
   async add(input: unknown): Promise<CompetitorList> {
     const reference = parseChannelReference(addCompetitorInput.parse(input).channel)!;
@@ -128,9 +186,13 @@ export class Competitors {
   }
   remove(input: unknown): CompetitorList {
     const { channelId } = competitorIdInput.parse(input);
-    const key = keyOf(this.workspace(), channelId);
-    const result = this.store.transaction(() =>
-      this.store.db.prepare("DELETE FROM settings WHERE key=?").run(key));
+    const workspaceId = this.workspace();
+    const result = this.store.transaction(() => {
+      this.drop(trackKey(workspaceId, channelId));
+      for (const event of readEvents(this.store.db, workspaceId))
+        if (event.channelId === channelId) this.drop(eventKey(workspaceId, event.id));
+      return this.store.db.prepare("DELETE FROM settings WHERE key=?").run(keyOf(workspaceId, channelId));
+    });
     if (!result.changes) throw new CoreError("NOT_FOUND", "That channel is not on this watchlist.");
     return this.list();
   }
@@ -183,6 +245,8 @@ export class Competitors {
     const videos = ids.length ? (await read(videoPage, "videos", {
       part: "snippet,statistics,contentDetails", id: ids.join(","),
     })).items : [];
+    const pictures = new Map(await Promise.all(ids.slice(0, THUMBNAIL_VIDEOS).map(async (id) =>
+      [id, await reader.thumbnail?.(id).catch(() => null) ?? null] as const)));
     reader.assertCurrent();
     if (this.workspace() !== workspaceId)
       throw new CoreError("CANCELLED", "The selected channel changed. Try again.");
@@ -206,7 +270,37 @@ export class Competitors {
     });
     // Settings rows have a hard size limit; shed the oldest uploads in the extreme case.
     while (JSON.stringify(record).length > MAX_CHARACTERS) record.snapshot!.videos.pop();
-    this.store.transaction(() => this.put(keyOf(workspaceId, channel.id), JSON.stringify(record)));
+    const snapshot = record.snapshot!;
+    const before = readTracks(this.store.db, workspaceId).find((track) => track.channelId === channel.id)?.videos ?? [];
+    const track = competitorTrack.parse({
+      workspaceId, channelId: channel.id,
+      videos: snapshot.videos.map((video) => {
+        const old = before.find((item) => item.id === video.id);
+        const thumbnails = old?.thumbnails ?? [];
+        const picture = pictures.get(video.id);
+        return {
+          id: video.id, points: addReading(old?.points ?? [], now, video.views),
+          // The newest picture goes last, and one already seen moves there instead of repeating.
+          thumbnails: picture
+            ? [...thumbnails.filter((item) => !samePicture(item, picture)), picture].slice(-MAX_THUMBNAILS)
+            : thumbnails,
+        };
+      }),
+    });
+    const changes = competitorChanges(saved?.snapshot ?? null, snapshot, before, track.videos,
+      readEvents(this.store.db, workspaceId));
+    this.store.transaction(() => {
+      this.put(keyOf(workspaceId, channel.id), JSON.stringify(record));
+      this.put(trackKey(workspaceId, channel.id), JSON.stringify(track));
+      for (const change of changes) {
+        const event = competitorEvent.parse({
+          ...change, id: randomUUID(), workspaceId, channelId: channel.id, seen: false,
+        });
+        this.put(eventKey(workspaceId, event.id), JSON.stringify(event));
+      }
+      for (const event of readEvents(this.store.db, workspaceId).slice(MAX_COMPETITOR_EVENTS))
+        this.drop(eventKey(workspaceId, event.id));
+    });
     return this.list();
   }
   private ownChannel() {

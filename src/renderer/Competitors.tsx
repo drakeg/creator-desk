@@ -3,8 +3,9 @@ import type { Result } from "../shared/contracts";
 import {
   AGE_WINDOW, BREAKOUT_RATIO, COMPETITOR_VIDEOS, MAX_COMPETITORS, MIN_BASELINE_VIDEOS,
   rankCompetitorVideos, videoLength,
-  type CompetitorList, type CompetitorRecord, type VideoLength,
+  type CompetitorCheckState, type CompetitorList, type CompetitorRecord, type VideoLength,
 } from "../shared/competitors";
+import { CompetitorChanges, CompetitorSchedule, rateText } from "./CompetitorChanges";
 import { useIdeaCapture } from "./IdeaEditor";
 
 const PAGE = 24;
@@ -18,6 +19,8 @@ export function Competitors() {
   const [only, setOnly] = useState("all");
   const [length, setLength] = useState<VideoLength | "all">("all");
   const [breakouts, setBreakouts] = useState(false);
+  const [order, setOrder] = useState<"typical" | "speed">("typical");
+  const [checks, setChecks] = useState<CompetitorCheckState | null>(null);
   const [shown, setShown] = useState(PAGE);
   const capture = useIdeaCapture();
   useEffect(() => {
@@ -28,6 +31,22 @@ export function Competitors() {
       else setError(result.error.message);
     }).catch(() => { if (active) setError("Your watchlist could not be loaded."); });
     return () => { active = false; };
+  }, []);
+  // Shows what a scheduled check saved. Reading this never contacts YouTube.
+  useEffect(() => {
+    let active = true;
+    async function poll() {
+      const status = await window.desktop.getCompetitorChecks();
+      if (!active || !status.ok) return;
+      setChecks(status.value);
+      if (!status.value.hours) return;
+      const saved = await window.desktop.listCompetitors();
+      if (active && saved.ok) setList(saved.value);
+    }
+    const update = () => void poll().catch(() => {});
+    update();
+    const timer = setInterval(update, 15_000);
+    return () => { active = false; clearInterval(timer); };
   }, []);
   async function run<T>(label: string, operation: () => Promise<Result<T>>, done: (value: T) => void) {
     setBusy(label); setError(""); setMessage("");
@@ -67,6 +86,10 @@ export function Competitors() {
     (only === "all" || owner.channelId === only) &&
     (length === "all" || videoLength(video) === length) &&
     (!breakouts || (comparison.ok && comparison.ratio >= BREAKOUT_RATIO)));
+  const rates = list?.rates ?? {};
+  // A stable sort keeps the usual order among videos without a measured speed.
+  if (order === "speed") ranked.sort((a, b) =>
+    (rates[b.video.id]?.perHour ?? -1) - (rates[a.video.id]?.perHour ?? -1));
   return (
     <section className="research-content" aria-label="Competitor watchlist">
       <div className="studio-intro">
@@ -91,7 +114,9 @@ export function Competitors() {
         </div>
       </form>
       {list && <p className="field-note">Needs a connected YouTube channel. {list.checksRemainingToday} channel
-        checks left today. Nothing updates in the background.</p>}
+        checks left today.</p>}
+      {checks && channels.length > 0 && <CompetitorSchedule checks={checks} channels={channels.length} disabled={!!busy}
+        onChange={(hours) => void run("Saving…", () => window.desktop.setCompetitorChecks({ hours }), setChecks)} />}
       {busy && <p role="status">{busy}</p>}
       {error && <p className="alert" role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
@@ -116,6 +141,9 @@ export function Competitors() {
           </div>
         </article>)}
       </div>
+      {list && channels.length > 0 && <CompetitorChanges events={list.events} channels={channels} disabled={!!busy}
+        onSeen={() => void run("Saving…", () => window.desktop.markCompetitorEventsSeen(), setList)}
+        onOpen={(videoId) => void run("Opening…", () => window.desktop.openResearchVideo({ videoId }), () => {})} />}
       {channels.some((record) => record.snapshot) && <>
         <h2 className="desk-heading">Recent uploads</h2>
         <div className="desk-filters">
@@ -131,6 +159,11 @@ export function Competitors() {
               <option value="long">Over 3 minutes</option>
               <option value="short">3 minutes or less</option>
             </select></label>
+          <label>Order
+            <select value={order} onChange={(e) => { setOrder(e.target.value as typeof order); setShown(PAGE); }}>
+              <option value="typical">Most above typical</option>
+              <option value="speed">Most views per hour</option>
+            </select></label>
           <label className="desk-check"><input type="checkbox" checked={breakouts}
             onChange={(e) => { setBreakouts(e.target.checked); setShown(PAGE); }} />
             <span>Only {BREAKOUT_RATIO}× or more</span></label>
@@ -140,7 +173,8 @@ export function Competitors() {
           <p>Each video's total views are divided by the median of the same channel's other uploads of
             similar length and age (from one third to {AGE_WINDOW} times as old), using its latest {
               COMPETITOR_VIDEOS} uploads. At least {MIN_BASELINE_VIDEOS} comparable uploads are needed.
-            Views are totals at the time checked. They do not show watch time, revenue, search demand
+            Views per hour is measured between two checks at least 30 minutes apart, so a new channel has
+            none until its second check. Views are totals at the time checked. They do not show watch time, revenue, search demand
             or why a video did well.</p>
         </details>
         {!ranked.length && <p role="status">No uploads match these filters.</p>}
@@ -154,7 +188,8 @@ export function Competitors() {
                     Math.round(comparison.baseline).toLocaleString()} across {comparison.peers} uploads</>
                 : <>No comparison: {comparison.reason}</>}</p>
               <p>{owner.title} · {number(video.views)} views · published {
-                new Date(video.publishedAt).toLocaleDateString()}</p>
+                new Date(video.publishedAt).toLocaleDateString()}
+                {rates[video.id] && <><br />{rateText(rates[video.id]!)}</>}</p>
               <div className="change-toolbar">
                 {capture.button({
                   videoId: video.id, title: video.title, channelTitle: owner.title,

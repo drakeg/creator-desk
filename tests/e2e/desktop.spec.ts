@@ -676,7 +676,8 @@ test("synchronizes daily analytics and uploads through the protected main-proces
         return Response.json({ items: [1, 2, 3, 4, 5, 6].map((n) => ({
           id: `rivalvideo${n}`,
           snippet: {
-            title: n === 4 ? "Tiny battery, huge winter" : `Rival upload ${n}`,
+            title: n === 4 ? "Tiny battery, huge winter"
+              : n === 2 && Reflect.get(globalThis, "fixtureRivalChanged") ? "Rival upload, renamed" : `Rival upload ${n}`,
             channelId: rival,
             publishedAt: new Date(Date.now() - (20 + n) * 86_400_000).toISOString(),
           },
@@ -879,7 +880,7 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await expect(research.getByText("Fixture research channel added to Competitors.")).toBeVisible();
   await page.getByRole("button", { name: "Competitors", exact: true }).click();
   const competitors = page.getByRole("region", { name: "Competitor watchlist" });
-  await expect(competitors.getByText(/39 channel\s+checks left today/)).toBeVisible();
+  await expect(competitors.getByText(/79 channel\s+checks left today/)).toBeVisible();
   const breakout = competitors.getByRole("article", { name: "Tiny battery, huge winter" });
   await expect(breakout.getByText("10.0× typical")).toBeVisible();
   await expect(competitors.getByRole("article", { name: "Rival upload 1" })).toBeVisible();
@@ -893,8 +894,21 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await competitors.getByRole("button", { name: "Watch channel" }).click();
   await expect(competitors.getByRole("alert")).toContainText("Enter a channel ID");
   await competitors.getByRole("button", { name: "Update Fixture research channel" }).click();
-  await expect(competitors.getByText(/38 channel\s+checks left today/)).toBeVisible();
-  await page.screenshot({ path: "test-results/competitors.png" });
+  await expect(competitors.getByText(/78 channel\s+checks left today/)).toBeVisible();
+  // A change shows up only after a second check, with what it replaced.
+  const changes = competitors.getByRole("region", { name: "What changed" });
+  await expect(changes.getByText(/Changes appear after a channel's second check/)).toBeVisible();
+  await app.evaluate(() => { Reflect.set(globalThis, "fixtureRivalChanged", true); });
+  await competitors.getByRole("button", { name: "Update Fixture research channel" }).click();
+  await expect(changes.getByText("New title · new: Rival upload, renamed")).toBeVisible();
+  await expect(changes.getByText("Was: Rival upload 2")).toBeVisible();
+  await page.screenshot({ path: "test-results/competitors.png", fullPage: true });
+  await changes.getByRole("button", { name: "Mark all as seen" }).click();
+  await expect(changes.getByText("New title: Rival upload, renamed")).toBeVisible();
+  await expect(competitors.getByLabel("Check these channels")).toHaveValue("");
+  await competitors.getByLabel("Check these channels").selectOption("12");
+  await expect(competitors.getByText(/They use up to 6 of the 10,000 units/)).toBeVisible();
+  await competitors.getByLabel("Check these channels").selectOption("");
   await page.getByRole("button", { name: "Optimize", exact: true }).click();
   const optimize = page.getByRole("region", { name: "Video optimization recommendations" });
   const card = optimize.locator(".optimize-feed-card");
@@ -975,6 +989,26 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await expect(card.getByText(/Left out 1 sentence/)).toBeVisible();
   await card.getByRole("button", { name: "Use as my description" }).click();
   await expect(card.getByLabel("Proposed description")).toHaveValue("We walk through the battery bay.");
+  // Chapters take their times from the file, and go to the local draft only.
+  const timed = join(data, "long.srt");
+  writeFileSync(timed, [0, 20, 40, 60].map((at, i) =>
+    `${i + 1}\n00:0${Math.floor(at / 60)}:${String(at % 60).padStart(2, "0")},000 --> 00:0${Math.floor((at + 15) / 60)}:${
+      String((at + 15) % 60).padStart(2, "0")},000\nPart ${i + 1} of the battery bay.\n`).join("\n"));
+  await pick(timed);
+  await card.getByRole("button", { name: "Choose SRT, VTT or text file" }).click();
+  await card.getByText(/^Chapters ·/).click();
+  await card.getByRole("button", { name: "Start from the longest pauses" }).click();
+  const drafts = card.getByRole("list", { name: "Chapter drafts" });
+  await expect(drafts.getByRole("listitem")).toHaveCount(3);
+  await expect(card.getByRole("button", { name: "Put in my description draft" })).toBeDisabled();
+  await expect(card.getByText("Give every chapter a title.")).toBeVisible();
+  for (const [i, title] of ["Welcome", "Wiring", "Results"].entries())
+    await drafts.getByRole("textbox").nth(i).fill(title);
+  await drafts.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/chapters.png" });
+  await card.getByRole("button", { name: "Put in my description draft" }).click();
+  await expect(card.getByLabel("Proposed description")).toHaveValue(/^We walk through the battery bay\.\n\n0:00 Welcome\n0:\d\d Wiring\n/);
+  await card.getByText(/^Chapters ·/).click();
   await card.getByRole("button", { name: "Suggest tag changes" }).click();
   await card.getByRole("button", { name: "Add suggested tag battery bay" }).click();
   await expect(card.getByLabel("Proposed tags (comma-separated)")).toHaveValue("RV Solar, Fixture upload, battery bay");
@@ -1042,6 +1076,18 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await expect(curious.getByText("Fixture channel (your channel)")).toBeVisible();
   await expect(curious.getByText(/Channel replied/)).toBeVisible();
   await page.screenshot({ path: "test-results/comments-inbox.png", fullPage: true });
+  await inbox.getByText("What viewers ask for", { exact: true }).click();
+  const asks = inbox.getByRole("region", { name: "What viewers ask for" });
+  await expect(asks.getByText("Which inverter did you choose?")).toBeVisible();
+  await expect(asks.getByText(/No topic comes from 3 or more viewers/)).toBeVisible();
+  await expect(asks.getByText("Curious viewer")).toHaveCount(0);
+  await asks.getByRole("button", { name: "Save an idea from: Which inverter did you choose?" }).click();
+  const asked = page.getByRole("dialog", { name: "Save an idea" });
+  await expect(asked.getByLabel("Notes")).toHaveValue("A viewer wrote: “Which inverter did you choose?”");
+  await page.keyboard.press("Escape");
+  await asks.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/comment-insights.png" });
+  await inbox.getByText("What viewers ask for", { exact: true }).click();
   await inbox.getByRole("combobox", { name: "Video" }).selectOption("zzzzzzzzzzz");
   await expect(helpful).toHaveCount(0);
   await inbox.getByRole("combobox", { name: "Video" }).selectOption("");
@@ -1794,4 +1840,44 @@ test("tracks official YouTube changes per channel without guessing dates", async
   await modal.getByLabel("Channel name").fill("Second channel");
   await modal.getByRole("button", { name: "Add channel", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Example eligibility guidance" })).not.toBeVisible();
+});
+
+test("agent access stays off until allowed, and a key can suggest but not publish", async () => {
+  await app.close();
+  process.env.CREATOR_DESK_AGENT_PORT = "47931";
+  try { await launch(); } finally { delete process.env.CREATOR_DESK_AGENT_PORT; }
+  await create("Agent channel");
+  const address = "http://127.0.0.1:47931";
+  await expect(fetch(`${address}/v1/tools`)).rejects.toThrow();
+  await page.getByLabel("Settings", { exact: true }).click();
+  const agents = page.getByRole("region", { name: "AI agents" });
+  await agents.getByLabel(/Allow agents on this computer/).click();
+  await expect(agents.getByText(`${address}/mcp`)).toBeVisible();
+  await agents.getByLabel("Agent name").fill("Priya");
+  await agents.getByLabel("Allowed to").selectOption("suggest");
+  await agents.getByRole("button", { name: "Create key for Agent channel" }).click();
+  const key = await agents.locator(".agent-key > code").innerText();
+  const call = async (tool: string, body: unknown) => {
+    const response = await fetch(`${address}/v1/tools/${tool}`, {
+      method: "POST", headers: { Authorization: `Bearer ${key}` }, body: JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  expect((await call("propose_idea", { title: "Five hitch myths" })).status).toBe(200);
+  expect((await call("publish_video", {})).status).toBe(404);
+  await agents.getByRole("button", { name: "Done" }).click();
+  await expect(agents.getByText(key)).toHaveCount(0);
+  await agents.getByText(/^Activity/).click();
+  await expect(agents.getByRole("cell", { name: "propose_idea" })).toBeVisible({ timeout: 15_000 });
+  await agents.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/agent-access.png" });
+  await page.getByRole("button", { name: "Projects", exact: true }).click();
+  await expect(page.getByText("Five hitch myths").first()).toBeVisible();
+  await page.getByLabel("Settings", { exact: true }).click();
+  await agents.getByRole("button", { name: "Remove key for Priya" }).click();
+  await expect(agents.getByRole("list", { name: "Agents with access" })).toHaveCount(0);
+  expect((await call("list_ideas", {})).status).toBe(401);
+  await agents.getByLabel(/Allow agents on this computer/).click();
+  await expect(agents.getByText(`${address}/mcp`)).toHaveCount(0);
+  await expect(fetch(`${address}/v1/tools`)).rejects.toThrow();
 });

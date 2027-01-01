@@ -333,9 +333,12 @@ export function ShortsStudio() {
                 onChange={(e) => update({ fit: e.target.value as Clip["fit"] })}
               >
                 <option value="crop">Fill vertical frame</option>
-                <option value="fit">Fit entire video with black padding</option>
+                <option value="blur">Whole video over a blurred background</option>
+                <option value="fit">Whole video with black bars</option>
               </select>
             </label>
+            {draft.fit === "blur" && <p className="field-note">The preview shows black bars. The export
+              fills them with a blurred copy of the video.</p>}
             {draft.fit === "crop" && (
               <label>
                 Horizontal focus

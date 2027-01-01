@@ -14,8 +14,10 @@ export function demuxer(path: string) {
         })();
 }
 export function filters(value: Clip) {
-  const base =
-    value.fit === "fit"
+  const base = value.fit === "blur"
+    // The whole picture, over a dimmed and blurred copy of itself that fills the frame.
+    ? "split[back][front];[back]scale=180:320:force_original_aspect_ratio=increase,crop=180:320,gblur=sigma=9,eq=brightness=-0.08,scale=720:1280[fill];[front]scale=720:1280:force_original_aspect_ratio=decrease[whole];[fill][whole]overlay=(W-w)/2:(H-h)/2"
+    : value.fit === "fit"
       ? "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black"
       : `scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280:(iw-ow)*${value.focus}:(ih-oh)/2`;
   return `${base},setsar=1${value.captions ? ",subtitles=captions.srt:force_style='Fontsize=18,Alignment=2,MarginV=55,Outline=2'" : ""}`;
