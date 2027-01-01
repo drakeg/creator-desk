@@ -19,7 +19,7 @@ Creator Desk builds its features independently. These projects are listed to com
 | Outliers, competitor tracking | Included, up to 15 channels, checked on request | Alerts and views per hour: P1 |
 | Comment replies | Included, confirmed one at a time | — |
 | Clipping | Included in Studio | Smarter framing: [#73](https://github.com/drakeg/creator-desk/issues/73) |
-| Compare thumbnails | In review | — |
+| Compare thumbnails | Included | — |
 | Comment analysis | Missing | P1, next |
 | Chapter generator | Missing | P1, next |
 | Keyword scores, keyword tracking | Topic search only | P1, with visible measures instead of invented volume |

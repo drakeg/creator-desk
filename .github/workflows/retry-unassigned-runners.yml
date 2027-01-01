@@ -26,19 +26,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$RUN_ID" ]]; then
-            # Only the newest main build matters; an older one has been superseded.
-            RUN_ID=$(gh api "repos/$REPO/actions/workflows/releases.yml/runs?branch=main&per_page=1" --jq '
-              .workflow_runs[0] | select(.status == "completed" and .conclusion == "failure" and .run_attempt < 4) | .id')
-            [[ -n "$RUN_ID" ]] || { echo "The newest main build does not need a retry."; exit 0; }
-          fi
-          jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100")
-          if jq -e '
-            [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")] |
-            length > 0 and all(.conclusion == "cancelled" and (.steps | length) == 0)
-          ' <<< "$jobs" >/dev/null; then
-            gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
-            echo "Re-running jobs that were never assigned a runner."
+          if [[ -n "$RUN_ID" ]]; then
+            runs=$RUN_ID
           else
-            echo "At least one job really ran and failed; leaving the result as it is."
+            # Check recent main builds, not only the newest: a release build may
+            # already have later merges behind it, and only it can publish.
+            runs=$(gh api "repos/$REPO/actions/workflows/releases.yml/runs?branch=main&per_page=5" --jq '
+              .workflow_runs[] | select(.status == "completed" and .conclusion == "failure" and .run_attempt < 4) | .id')
+            [[ -n "$runs" ]] || { echo "No recent main build needs a retry."; exit 0; }
           fi
+          for run in $runs; do
+            jobs=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100")
+            if jq -e '
+              [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")] |
+              length > 0 and all(.conclusion == "cancelled" and (.steps | length) == 0)
+            ' <<< "$jobs" >/dev/null; then
+              gh api -X POST "repos/$REPO/actions/runs/$run/rerun-failed-jobs"
+              echo "Run $run: re-running jobs that were never assigned a runner."
+            else
+              echo "Run $run: at least one job really ran and failed; leaving the result as it is."
+            fi
+          done

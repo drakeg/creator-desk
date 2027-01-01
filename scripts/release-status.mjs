@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -9,6 +10,25 @@ export async function releaseStatus(response) {
   if (!release || typeof release.draft !== "boolean")
     throw new Error("Invalid GitHub release response");
   return release.draft ? "draft" : "published";
+}
+
+// Only the commit that introduced a version may publish it. A later merge still
+// carries the same version number while the release build is queued, running or
+// failed, and must never put its own code into that release.
+export function releaseDecision({ status, version, parentVersion }) {
+  if (status === "published") return "already-published";
+  return version === parentVersion ? "not-release-commit" : "publish";
+}
+
+function parentPackageVersion() {
+  // Fails closed: without the parent commit there is no proof of a version change.
+  const text = execFileSync("git", ["show", "HEAD^1:package.json"], {
+    encoding: "utf8",
+  });
+  const { version } = JSON.parse(text);
+  if (!/^\d+\.\d+\.\d+$/.test(version))
+    throw new Error("Invalid version in the parent commit");
+  return version;
 }
 
 if (
@@ -39,10 +59,22 @@ if (
     },
   );
   const status = await releaseStatus(response);
-  appendFileSync(output, `publish=${status !== "published"}\n`);
-  console.log(
-    status === "published"
-      ? `v${version} is already published; preserving its tag and downloads. Bump the version to publish new installers.`
-      : `v${version}: ${status === "draft" ? "resume draft" : "create release"}.`,
-  );
+  const decision = releaseDecision({
+    status,
+    version,
+    parentVersion: parentPackageVersion(),
+  });
+  appendFileSync(output, `publish=${decision === "publish"}\n`);
+  if (decision === "already-published")
+    console.log(
+      `v${version} is already published; preserving its tag and downloads. Bump the version to publish new installers.`,
+    );
+  else if (decision === "not-release-commit")
+    console.log(
+      `::warning::v${version} is not published yet, and this commit did not introduce it. Only the version-change commit's own build may publish it. If that build failed, fix the cause and release a new patch version.`,
+    );
+  else
+    console.log(
+      `v${version}: ${status === "draft" ? "resume draft" : "create release"}.`,
+    );
 }

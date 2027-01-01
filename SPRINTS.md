@@ -23,7 +23,14 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
-## Saved performance increment (in review, after v0.19.0)
+## Release checkpoint — v0.20.0 (in preparation, January 1, 2027)
+
+- **Scope:** Minor release with saved performance, change results, draft versions and thumbnail comparison ([#190](https://github.com/drakeg/creator-desk/pull/190)).
+- **Release safety:** only the commit that changes the version can publish it, each `main` commit has its own build queue, and the runner retry also covers a release build with later merges behind it.
+- **Gate:** Published only after all four native builds pass on `main` and the seven downloads match `SHA256SUMS.txt`.
+- **Open verification:** a real channel's Reach and Retention data.
+
+## Saved performance increment (merged in [#190](https://github.com/drakeg/creator-desk/pull/190), for v0.20.0)
 
 - **Where to look ([#83](https://github.com/drakeg/creator-desk/issues/83)):** each video shows its saved click-through rate against the channel's own similar-length videos, and how many viewers remain at 30 seconds against YouTube's rating. A list covers every synced upload, most impressions first.
 - **What happened next:** confirmed changes show equal windows of 7, 14 or 28 days before and after, beside the rest of the channel.
@@ -32,10 +39,10 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 - **Open verification:** a real channel's Reach and Retention data; CI uses synthetic data.
 - **Market check:** see the [January 2027 review](docs/COMPETITIVE-REVIEW.md) of vidIQ and similar open-source projects.
 
-## Release checkpoint — v0.19.0 (in preparation, January 1, 2027)
+## Release checkpoint — v0.19.0 (published January 1, 2027)
 
 - **Scope:** Minor release with title, description and tag suggestions and the channel check ([#188](https://github.com/drakeg/creator-desk/pull/188)).
-- **Gate:** Published only after all four native builds pass on `main` and the seven downloads match `SHA256SUMS.txt`.
+- **Published:** [v0.19.0](https://github.com/drakeg/creator-desk/releases/tag/v0.19.0) from `0bb7e44`, with all four native builds green. All seven downloads match `SHA256SUMS.txt`.
 - **Open verification:** Suggestions on a real channel with a real AI model. Issues [#45](https://github.com/drakeg/creator-desk/issues/45), [#46](https://github.com/drakeg/creator-desk/issues/46) and [#47](https://github.com/drakeg/creator-desk/issues/47) stay open until the owner confirms them.
 
 ## Video suggestions increment (merged in [#188](https://github.com/drakeg/creator-desk/pull/188), for v0.19.0)

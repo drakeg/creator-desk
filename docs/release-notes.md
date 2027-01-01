@@ -1,3 +1,33 @@
+Creator Desk 0.20.0 — What is working, and what changed
+
+See which of your videos to look at first, what happened after you changed one, and how a new version compares before you approve it.
+
+New: Where to look first
+- Each video shows its saved click-through rate beside your own videos of similar length, and how many viewers are still watching at 30 seconds.
+- A list covers every synced upload, most impressions first. It is not a score, and it says when there is too little data to compare.
+
+New: What happened after a change
+- Changes made from Creator Desk show equal periods of 7, 14 or 28 days before and after, beside the rest of your channel for the same days.
+- A difference is not proof that the change caused it.
+
+New: Compare before you approve
+- Keep up to five named versions of a draft per video, and load one with undo.
+- See up to three thumbnail images beside the current one, at a large and a small size, on light or dark. Images are not saved or uploaded.
+
+Improved
+- Only the build made for a version can publish it, so a later change can never slip into a release.
+
+Permissions
+- No new Google permission and no extra YouTube requests. These figures come from Reach and Retention data already saved on your computer.
+
+Before you upgrade
+- Back up your workspace. There is no database migration.
+- macOS packages are ad hoc signed and not notarized. Windows builds are unsigned.
+
+Not yet verified
+- Tested with synthetic Reach and Retention data, not a live Google account.
+
+---
 Creator Desk 0.19.0 — Title, description and tag suggestions
 
 Improve videos you have already published. Suggestions fill a local draft, and YouTube changes only after you approve each field.
