@@ -1,3 +1,31 @@
+Creator Desk 0.22.0 — Cleaner Shorts, AI models you already have, and a catch-up card
+
+Spend less time trimming Shorts, use the AI models already on your computer, and see what changed since you last looked.
+
+New: Cleaner Shorts
+- Suggested clips start and end on whole sentences, and no longer overlap. "Move to whole sentences" does the same for a clip you set by hand.
+- Optionally remove pauses over 0.6 seconds at export. Captions move to match, and your original file is not changed.
+- Optional word-by-word captions. When your speech provider gives no word times, they are estimated from word length.
+
+New: AI providers
+- AI models already installed on this computer are found and listed first.
+- Presets for nine online services, plus Claude. Online services receive the text you send them and may charge you.
+- Servers that refuse JSON mode, such as LM Studio, now work.
+
+New: Since you last looked (Dashboard)
+- New comments, competitor changes and agent proposals in one place, from data already saved on your computer.
+
+Permissions
+- No new Google permission and no extra YouTube requests.
+
+Before you upgrade
+- Back up your workspace. There is no database migration.
+- macOS packages are ad hoc signed and not notarized. Windows builds are unsigned.
+
+Not yet verified
+- Tested with synthetic data, not real footage with background noise, a real speech model or real accounts with each online provider.
+
+---
 Creator Desk 0.21.0 — What viewers ask for, chapters, competitor alerts and agent access
 
 See what your viewers keep asking, add chapters from a transcript, hear about changes on the channels you watch, and let your own AI agents leave suggestions.
