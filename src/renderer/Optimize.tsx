@@ -4,12 +4,16 @@ import { DEFAULT_RULES, afterPendingOptimizationAutosave, appendSuggestedTag, ch
 import { beginOptimizationOperation } from "../shared/optimization-operation";
 import type { DraftOperation } from "../shared/optimization-operation";
 import { ownedShortsUploads } from "../shared/owned-shorts";
+import type { ChannelEvidence } from "../shared/evidence";
 import { lostReferences } from "../shared/suggestions";
 import type { ShortsState } from "../shared/shorts";
 import type { Result } from "../shared/contracts";
 import type { ChannelHistory, YouTubeState } from "../shared/youtube";
 import { AIProvider } from "./AIProvider";
 import { ChangeHistory, ChannelReview } from "./ChannelReview";
+import { DraftVersions } from "./DraftVersions";
+import { VideoEvidenceSummary, WhereToLook } from "./Evidence";
+import { ThumbnailCompare } from "./ThumbnailCompare";
 import { VideoSuggestions } from "./VideoSuggestions";
 
 type Draft = ReturnType<typeof draftFromOptimization>;
@@ -37,6 +41,7 @@ export function Optimize() {
   const [savingProvider, setSavingProvider] = useState(false);
   const [opened, setOpened] = useState("");
   const [updates, setUpdates] = useState(0);
+  const [evidence, setEvidence] = useState<ChannelEvidence | null>(null);
   const mounted = useRef(true);
   const [savedDrafts, setSavedDrafts] = useState<Record<string, boolean>>({});
   const [savedSnapshots, setSavedSnapshots] = useState<Record<string, Draft>>({});
@@ -94,6 +99,15 @@ export function Optimize() {
     setOnlyNeedsReview(false); setOnlyDraftWork(false);
     setOpened(video.videoId);
   }
+  /** Open any synced upload by ID. Returns what went wrong, if anything. */
+  async function openById(videoId: string): Promise<string | null> {
+    const loaded = videos.find(item => item.videoId === videoId);
+    if (loaded) { await openVideo(loaded); return null; }
+    const result = await window.desktop.optimizeVideo({ videoId });
+    if (!result.ok) return result.error.message;
+    await openVideo(result.value);
+    return null;
+  }
   useEffect(() => {
     if (!opened) return;
     const card = document.getElementById(`optimize-${opened}`);
@@ -117,6 +131,8 @@ export function Optimize() {
     mounted.current = true;
     void window.desktop.getDescriptionRules()
       .then(r => { if (active && r.ok) setRules(r.value); }).catch(() => {});
+    void window.desktop.getChannelEvidence()
+      .then(r => { if (active && r.ok) setEvidence(r.value); }).catch(() => {});
     void window.desktop.shorts.get()
       .then(r => { if (active && r.ok) setProviders(r.value.providers); }).catch(() => {});
     async function load() {
@@ -434,6 +450,7 @@ export function Optimize() {
       {providers && <AIProvider key={JSON.stringify(providers.metadata?.config ?? null)} purpose="metadata"
         status={providers.metadata} disabled={savingProvider} perform={saveProvider}/>}
     </details>
+    <WhereToLook evidence={evidence} onOpen={openById}/>
     <ChannelReview connected={!!editor?.connected} rules={rules} onRules={setRules} onOpen={openVideo}/>
     <ChangeHistory revision={updates}/>
     {loading && <p role="status">Checking your own videos and preparing recommendations…</p>}
@@ -516,6 +533,8 @@ export function Optimize() {
               Saved draft differs from newer YouTube metadata in: {conflictingFields.join(", ")}.
               Resolve each field below before reviewing or approving changes.
             </p>}
+            <VideoEvidenceSummary loaded={!!evidence}
+              evidence={evidence?.videos.find(item => item.videoId === video.videoId)}/>
             <ul>{advice.tips.map((tip, i) => <li key={i}>
               <strong>{tip.label}</strong> ({tip.field}): {tip.reason}
             </li>)}</ul>
@@ -558,6 +577,13 @@ export function Optimize() {
                 <VideoSuggestions video={video} draft={draft} provider={providers?.metadata}
                   disabled={!!applying || !!conflictingFields.length}
                   edit={(field, value) => edit(video.videoId, field, value)}/>
+                <DraftVersions video={video} draft={draft} disabled={!!applying || !!conflictingFields.length}
+                  load={version => {
+                    setPendingApproval(null);
+                    setSelectedFields(current => ({ ...current, [video.videoId]: [] }));
+                    setDrafts(current => ({ ...current, [video.videoId]: version }));
+                  }}/>
+                <ThumbnailCompare title={draft.title || video.title} current={thumbnails[video.videoId]}/>
                 <label>Proposed title
                   <textarea rows={2} maxLength={100} value={draft.title}
                     onChange={e => edit(video.videoId, "title", e.target.value)}/>

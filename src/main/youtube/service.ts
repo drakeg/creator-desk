@@ -24,6 +24,8 @@ import {
 } from "./oauth";
 import { reachSetup, type ReachOverview } from "../../shared/reach";
 import { ReachCache } from "./reach-cache";
+import { readChangeResults, readEvidence } from "./evidence";
+import type { ChannelEvidence } from "../../shared/evidence";
 import { RetentionCache } from "./retention-cache";
 import { fetchVideoRetention } from "./retention";
 import { fetchAudience, readAudience, saveAudience } from "./audience";
@@ -683,13 +685,14 @@ export class YouTube {
       videoId: z.string(), channelId: z.string(), at: z.iso.datetime(),
       approvedFields: approvedMetadataUpdate.shape.approvedFields,
     });
-    return this.store.db.prepare("SELECT key,value FROM settings WHERE substr(key,1,?)=? AND key LIKE '%:meta'")
+    const records = this.store.db.prepare("SELECT key,value FROM settings WHERE substr(key,1,?)=? AND key LIKE '%:meta'")
       .all(prefix.length, prefix).flatMap(row => {
         const record = meta.safeParse(JSON.parse(String(row.value)));
         return record.success && record.data.channelId === channel
           ? [{ ...record.data, id: String(row.key).slice(prefix.length, -":meta".length) }] : [];
       })
-      .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50)
+      .sort((a, b) => b.at.localeCompare(a.at));
+    const changes = records.slice(0, 50)
       .flatMap(({ id, videoId, at, approvedFields }) => {
         const before = values.safeParse(this.store.setting(`${prefix}${id}:before`, null));
         const after = values.safeParse(this.store.setting(`${prefix}${id}:after`, null));
@@ -699,6 +702,13 @@ export class YouTube {
           field, before: text(before.data[field]), after: text(after.data[field]),
         })) }];
       });
+    return channel ? readChangeResults(this.store, channel, changes, records, change => change.id) : [];
+  }
+  /** Saved Reach and Retention facts for this channel's uploads. Reads local records only. */
+  evidence(): ChannelEvidence {
+    const workspace = this.workspace();
+    const channel = this.state().snapshot?.id ?? new History(this.store).load(workspace)?.channelId;
+    return channel ? readEvidence(this.store, channel) : { reach: null, curves: 0, videos: [] };
   }
   private async editingAccess(id: string, expectedChannel: string) {
     const stored = this.vault.get(editKey(id));

@@ -2094,3 +2094,58 @@ dialog {
 .optimize-filters { display: grid; gap: 8px; }
 .optimize-filters label { display: flex; align-items: center; gap: 8px; }
 .optimize-filters input { width: 16px; height: 16px; flex: none; margin: 0; }
+
+/* Saved performance, change results, draft versions and thumbnail comparison. */
+.evidence { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); }
+.evidence h4, .evidence p { margin: 0; }
+.evidence p { margin-top: 8px; line-height: 1.5; }
+.evidence dl { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 8px 0 0; }
+.evidence dl:empty { display: none; }
+.evidence dl > div { flex: 1 1 220px; min-width: 0; }
+.evidence dt { color: var(--muted); font-size: 13px; }
+.evidence dd { margin: 2px 0 0; font-weight: 600; }
+.evidence small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.45; }
+.change-result table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.change-result .table-scroll { padding: 4px 12px; }
+.change-result caption { text-align: left; font-weight: 600; padding: 4px 0; }
+.change-result th, .change-result td { padding: 6px 18px 6px 0; text-align: right; border-top: 1px solid var(--line); font-weight: 400; }
+.change-result th[scope="row"] { text-align: left; }
+.change-result thead th { border-top: 0; color: var(--muted); font-size: 13px; }
+.draft-versions, .thumbnail-compare { padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; }
+.draft-versions[open], .thumbnail-compare[open] { padding-bottom: 14px; }
+.draft-versions .field-note, .thumbnail-compare .field-note { margin: 0 0 10px; }
+.version-save { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.version-save label { flex: 1 1 200px; }
+.version-save .button { margin: 0; }
+.version-save input {
+  width: 100%; min-width: 0; font: inherit; background: var(--canvas); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px;
+}
+.version-list, .thumbnail-options {
+  list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.optimize-feed-advice .version-list li { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.version-list h5 { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.version-list p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.version-list .version-text { max-height: 140px; overflow-y: auto; white-space: pre-wrap; font-size: 13px; }
+.version-list .youtube-actions { flex-wrap: wrap; gap: 8px; }
+.thumbnail-compare .youtube-actions { align-items: center; flex-wrap: wrap; gap: 10px; }
+.thumbnail-compare .youtube-actions label { white-space: nowrap; display: flex; align-items: center; gap: 8px; margin: 0; }
+/* Fixed light and dark backgrounds imitate the page a viewer sees, whatever this app's theme is. */
+.thumbnail-options { padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #0f0f0f; }
+.thumbnail-options.on-dark { background: #0f0f0f; color: #f1f1f1; }
+.optimize-feed-advice .thumbnail-options li { margin: 0; min-width: 0; }
+.thumbnail-options p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.thumbnail-name { font-size: 13px; }
+.thumbnail-frame { position: relative; }
+.thumbnail-frame img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
+.thumbnail-frame span {
+  position: absolute; right: 4px; bottom: 4px; padding: 1px 4px; border-radius: 4px;
+  background: rgb(0 0 0 / .8); color: #fff; font-size: 12px; font-weight: 600;
+}
+.thumbnail-frame.large { margin-bottom: 8px; }
+.thumbnail-title { font-size: 14px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.thumbnail-small { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; margin: 10px 0; align-items: start; }
+.thumbnail-small .thumbnail-title { font-size: 12px; }
+.optimize-feed-advice .thumbnail-issue { font-size: 13px; padding-left: 8px; border-left: 3px solid currentColor; }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { descriptionRules, missingSections, type DescriptionRules, type OptimizationResult } from "../shared/optimization";
 import { checkTags, REVIEW_DEPTHS, type ChannelReview as Review, type MetadataChange } from "../shared/suggestions";
+import { ChangeResultView } from "./Evidence";
 
 type Flag = { field: "description" | "tags"; text: string };
 /** Facts about the saved metadata. Not a score, and not a prediction. */
@@ -113,7 +114,7 @@ export function ChangeHistory({ revision }: { revision: number }) {
     setOpen(now);
     if (now && loaded?.revision !== revision) load();
   }}>
-    <summary>Changes made from Creator Desk</summary>
+    <summary>Changes made from Creator Desk, and what happened next</summary>
     {open && loaded && loaded.revision !== revision &&
       <button type="button" className="button secondary" onClick={load}>Show the latest change</button>}
     {error && <p className="alert" role="alert">{error}</p>}
@@ -124,6 +125,7 @@ export function ChangeHistory({ revision }: { revision: number }) {
         <dt>{field[0]!.toUpperCase() + field.slice(1)} before</dt><dd>{before || "(empty)"}</dd>
         <dt>After</dt><dd>{after || "(empty)"}</dd>
       </dl>)}
+      <ChangeResultView result={change.result}/>
     </li>)}</ul>
   </details>;
 }

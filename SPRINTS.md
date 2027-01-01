@@ -23,6 +23,15 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
+## Saved performance increment (in review, after v0.19.0)
+
+- **Where to look ([#83](https://github.com/drakeg/creator-desk/issues/83)):** each video shows its saved click-through rate against the channel's own similar-length videos, and how many viewers remain at 30 seconds against YouTube's rating. A list covers every synced upload, most impressions first.
+- **What happened next:** confirmed changes show equal windows of 7, 14 or 28 days before and after, beside the rest of the channel.
+- **Compare before approving:** up to five named versions of a draft, and up to three local thumbnail images at viewing sizes.
+- **Boundaries:** reads data already saved on the computer. No new Google permission, API request, dependency, database migration or paid service. Nothing is published.
+- **Open verification:** a real channel's Reach and Retention data; CI uses synthetic data.
+- **Market check:** see the [January 2027 review](docs/COMPETITIVE-REVIEW.md) of vidIQ and similar open-source projects.
+
 ## Release checkpoint — v0.19.0 (in preparation, January 1, 2027)
 
 - **Scope:** Minor release with title, description and tag suggestions and the channel check ([#188](https://github.com/drakeg/creator-desk/pull/188)).

@@ -89,6 +89,11 @@ export interface DesktopCore {
   getOptimizationDraft(input: import("./optimization").SavedOptimizationDraftRequest): Promise<Result<import("./optimization").SavedOptimizationDraft | null>>;
   saveOptimizationDraft(input: import("./optimization").SaveOptimizationDraftRequest): Promise<Result<null>>;
   removeOptimizationDraft(input: import("./optimization").SavedOptimizationDraftRequest): Promise<Result<null>>;
+  listDraftVersions(input: import("./optimization").SavedOptimizationDraftRequest): Promise<Result<import("./draft-versions").DraftVersion[]>>;
+  saveDraftVersion(input: import("./draft-versions").SaveDraftVersionInput): Promise<Result<import("./draft-versions").DraftVersion[]>>;
+  removeDraftVersion(input: import("./draft-versions").RemoveDraftVersionInput): Promise<Result<import("./draft-versions").DraftVersion[]>>;
+  getChannelEvidence(): Promise<Result<import("./evidence").ChannelEvidence>>;
+  chooseThumbnails(): Promise<Result<import("./thumbnails").ThumbnailFile[] | null>>;
   getCommentsInbox(): Promise<Result<import("./comments").InboxSnapshot | null>>;
   refreshComments(input: import("./comments").RefreshCommentsInput): Promise<Result<import("./comments").InboxSnapshot>>;
   getCommentReplies(input: { id: string }): Promise<Result<import("./comments").ThreadReplies>>;
