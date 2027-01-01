@@ -23,6 +23,14 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
+## Video suggestions increment (in review, after v0.18.0)
+
+- **Titles, descriptions and tags ([#47](https://github.com/drakeg/creator-desk/issues/47), [#46](https://github.com/drakeg/creator-desk/issues/46), [#45](https://github.com/drakeg/creator-desk/issues/45)):** optional suggestions from the creator's own AI provider, grounded in current metadata and a transcript the creator adds. Invented links, times and promotions are left out, and unsupported numbers are marked for checking.
+- **Channel check:** up to 500 uploads for empty or short descriptions, creator-defined sections and tags to review. Any flagged video opens in the editor.
+- **Safeguards:** existing text is kept, the review step warns when links or disclosures would be removed, and confirmed changes can be read back from the local record.
+- **Boundaries:** suggestions only fill local drafts. No new Google permission, dependency, database migration or paid service.
+- **Open verification:** live Google-account behavior and a real AI model; CI uses synthetic responses.
+
 ## Release checkpoint — v0.18.0 (prepared, not yet published)
 
 - **Scope:** Minor release with the comments inbox ([#183](https://github.com/drakeg/creator-desk/pull/183)) and confirmed replies with opt-in checks ([#186](https://github.com/drakeg/creator-desk/pull/186)).

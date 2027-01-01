@@ -13,6 +13,18 @@ export const optimizationResult = z.object({
 }).strict();
 export type OptimizationResult = z.infer<typeof optimizationResult>;
 
+/** What this channel expects in a description. Nothing is treated as missing unless listed here. */
+export const descriptionRules = z.object({
+  minLength: z.number().int().min(0).max(1000),
+  sections: z.array(z.string().trim().min(1).max(100)).max(12),
+}).strict();
+export type DescriptionRules = z.infer<typeof descriptionRules>;
+export const DEFAULT_RULES: DescriptionRules = { minLength: 100, sections: [] };
+export function missingSections(description: string, rules: DescriptionRules): string[] {
+  const text = normalize(description).toLocaleLowerCase();
+  return rules.sections.filter(section => !text.includes(normalize(section).toLocaleLowerCase()));
+}
+
 export interface OptimizationTip {
   field: "title" | "description" | "tags";
   label: string;
@@ -22,7 +34,7 @@ const normalize = (s: string) => s.trim().replace(/\s+/g, " ");
 const stop = new Set(["the", "and", "for", "with", "from", "that", "this",
   "your", "you", "are", "was", "our", "into", "about", "how", "what", "why"]);
 /** Deterministic, explainable quality checks; not a proprietary reach score. */
-export function optimizationAdvice(data: OptimizationResult): {
+export function optimizationAdvice(data: OptimizationResult, rules: DescriptionRules = DEFAULT_RULES): {
   tips: OptimizationTip[];
   candidateTags: string[];
   suggestedDescriptionOpening: string | null;
@@ -41,9 +53,14 @@ export function optimizationAdvice(data: OptimizationResult): {
     field: "description", label: "Add a factual video summary",
     reason: "The video description is empty. Add two or three accurate sentences describing what viewers will actually see, followed by any relevant links and disclosures.",
   });
-  else if (data.description.trim().length < 100) tips.push({
+  else if (data.description.trim().length < rules.minLength) tips.push({
     field: "description", label: "Add useful context to the description",
-    reason: "The description has fewer than 100 characters. Consider a factual summary and relevant chapter markers or links only where accurate.",
+    reason: `The description has fewer than ${rules.minLength} characters. Consider a factual summary and relevant chapter markers or links only where accurate.`,
+  });
+  const absent = missingSections(data.description, rules);
+  if (absent.length) tips.push({
+    field: "description", label: "Add the sections you expect",
+    reason: `Your channel's description rules expect: ${absent.join(", ")}. Add them only if they apply to this video.`,
   });
   const opening = data.description.trim().slice(0, 240);
   const firstLine = data.description.trim().split(/\r?\n/)[0] ?? "";
@@ -129,8 +146,8 @@ export function optimizationAdvice(data: OptimizationResult): {
 }
 
 /** Simple local metadata triage, not a video performance score or ranking. */
-export function needsMetadataReview(data: OptimizationResult): boolean {
-  return optimizationAdvice(data).tips.some(tip =>
+export function needsMetadataReview(data: OptimizationResult, rules: DescriptionRules = DEFAULT_RULES): boolean {
+  return optimizationAdvice(data, rules).tips.some(tip =>
     tip.label !== "No basic metadata gaps detected" &&
     tip.label !== "Review topic phrases from your title");
 }
@@ -170,6 +187,7 @@ export function prioritizeOptimizationVideos(
   drafts: Readonly<Record<string, OptimizationDraft>>,
   saved: Readonly<Record<string, boolean>>,
   conflicts: Readonly<Record<string, readonly ("title" | "description" | "tags")[]>>,
+  rules: DescriptionRules = DEFAULT_RULES,
 ): OptimizationResult[] {
   const priority = (video: OptimizationResult): number => {
     const id = video.videoId;
@@ -177,7 +195,7 @@ export function prioritizeOptimizationVideos(
     if (drafts[id] && hasUnstoredOptimizationChanges(drafts[id], draftFromOptimization(video)))
       return 1;
     if (saved[id]) return 2;
-    if (needsMetadataReview(video)) return 3;
+    if (needsMetadataReview(video, rules)) return 3;
     return 4;
   };
   // Break ties by the original input order to avoid reranking by guessed

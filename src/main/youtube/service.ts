@@ -39,7 +39,10 @@ import { dailyReport, uploadReport } from "./report-data";
 import { dailySyncInput, type DailySyncInput } from "../../shared/youtube";
 import { GoogleError, googleJSON, type Transport } from "./http";
 import { researchInput, searchResponse, videosResponse, combineResearchResults } from "../../shared/research";
-import { optimizationRequest, optimizationResult, approvedMetadataUpdate } from "../../shared/optimization";
+import { missingSections, optimizationRequest, optimizationResult, approvedMetadataUpdate } from "../../shared/optimization";
+import {
+  reviewChannelInput, suggestInput, type ChannelReview, type MetadataChange, type SuggestionContext,
+} from "../../shared/suggestions";
 import {
   commentIdInput, inboxSnapshot, markCommentsInput, parseReplies, parseThreads, refreshCommentsInput,
   replyPage, threadPage, type RefreshCommentsInput, type ThreadReplies,
@@ -595,6 +598,107 @@ export class YouTube {
       description: snippet.description, tags: snippet.tags ?? [],
       fetchedAt: new Date().toISOString(),
     });
+  }
+  /** What an AI provider may read for one owned video, based on its current metadata. */
+  async suggestionContext(input: unknown): Promise<{ context: SuggestionContext; check: () => void }> {
+    const { original, instructions, transcript } = suggestInput.parse(input);
+    const workspace = this.workspace();
+    const live = await this.optimizeVideo({ videoId: original.videoId });
+    if (live.channelId !== original.channelId || live.title !== original.title ||
+        live.description !== original.description || JSON.stringify(live.tags) !== JSON.stringify(original.tags))
+      throw new CoreError("INVALID_INPUT",
+        "This video changed on YouTube. Refresh its recommendations, then ask for suggestions again.");
+    return {
+      context: {
+        title: live.title, description: live.description, tags: live.tags,
+        otherTitles: (this.history()?.uploads?.rows ?? []).filter(row => row.id !== live.videoId)
+          .slice(0, 10).map(row => row.title.slice(0, 100)),
+        missingSections: missingSections(live.description, this.store.descriptionRules()),
+        transcript, instructions,
+      },
+      check: () => {
+        if (this.workspace() !== workspace || this.state().snapshot?.id !== live.channelId)
+          throw new CoreError("CANCELLED", "The channel changed, so these suggestions were discarded.");
+      },
+    };
+  }
+
+  /** Read current metadata for many owned uploads. Costs one quota unit per 50 videos. */
+  async reviewChannelMetadata(input: unknown): Promise<ChannelReview> {
+    const { videos: depth } = reviewChannelInput.parse(input);
+    const workspace = this.workspace();
+    const connection = this.state();
+    const channel = connection.snapshot?.id;
+    if (!connection.connected || !channel)
+      throw new CoreError("INVALID_INPUT", "Connect and sync your own YouTube channel first.");
+    const history = this.history();
+    const all = history?.channelId === channel
+      ? (history.uploads?.rows ?? []).map(row => row.id).filter(id => optimizationRequest.shape.videoId.safeParse(id).success) : [];
+    if (!all.length)
+      throw new CoreError("INVALID_INPUT", "Sync your channel's uploads in Dashboard first.");
+    const ids = all.slice(0, depth);
+    const token = await this.access(workspace);
+    const found = new Map<string, ChannelReview["videos"][number]>();
+    for (let start = 0; start < ids.length; start += 50) {
+      const batch = ids.slice(start, start + 50);
+      const url = new URL("https://www.googleapis.com/youtube/v3/videos");
+      url.search = new URLSearchParams({
+        part: "snippet", id: batch.join(","), maxResults: "50",
+        fields: "items(id,snippet(channelId,title,description,tags))",
+      }).toString();
+      const response = z.object({ items: z.array(z.object({
+        id: z.string(),
+        snippet: z.object({
+          channelId: z.string(), title: z.string(), description: z.string().default(""),
+          tags: z.array(z.string()).default([]),
+        }),
+      })).max(50).default([]) }).safeParse(await googleJSON(url.href,
+        { headers: { Authorization: `Bearer ${token}` } }, this.transport));
+      if (!response.success)
+        throw new CoreError("REMOTE_ERROR", "YouTube returned invalid video data. Nothing was changed.");
+      if (this.workspace() !== workspace || this.state().snapshot?.id !== channel)
+        throw new CoreError("CANCELLED", "Channel changed while reviewing videos.");
+      for (const { id, snippet } of response.data.items) {
+        const video = optimizationResult.safeParse({
+          videoId: id, channelId: snippet.channelId, title: snippet.title,
+          description: snippet.description, tags: snippet.tags, fetchedAt: new Date().toISOString(),
+        });
+        // Anything unexpected is counted as unavailable instead of being reviewed.
+        if (video.success && batch.includes(id) && video.data.channelId === channel) found.set(id, video.data);
+      }
+    }
+    return {
+      videos: ids.flatMap(id => found.get(id) ?? []),
+      unavailable: ids.length - found.size, total: all.length,
+    };
+  }
+
+  /** Verified updates made from this workspace, newest first. Reads local records only. */
+  metadataChanges(): MetadataChange[] {
+    const workspace = this.workspace();
+    const channel = this.state().snapshot?.id;
+    const prefix = `youtube-metadata-audit:${workspace}:`;
+    const values = z.object({ title: z.string(), description: z.string(), tags: z.array(z.string()) });
+    const meta = z.object({
+      videoId: z.string(), channelId: z.string(), at: z.iso.datetime(),
+      approvedFields: approvedMetadataUpdate.shape.approvedFields,
+    });
+    return this.store.db.prepare("SELECT key,value FROM settings WHERE substr(key,1,?)=? AND key LIKE '%:meta'")
+      .all(prefix.length, prefix).flatMap(row => {
+        const record = meta.safeParse(JSON.parse(String(row.value)));
+        return record.success && record.data.channelId === channel
+          ? [{ ...record.data, id: String(row.key).slice(prefix.length, -":meta".length) }] : [];
+      })
+      .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50)
+      .flatMap(({ id, videoId, at, approvedFields }) => {
+        const before = values.safeParse(this.store.setting(`${prefix}${id}:before`, null));
+        const after = values.safeParse(this.store.setting(`${prefix}${id}:after`, null));
+        if (!before.success || !after.success) return [];
+        const text = (value: string | string[]) => Array.isArray(value) ? value.join(", ") : value;
+        return [{ id, videoId, at, fields: approvedFields.map(field => ({
+          field, before: text(before.data[field]), after: text(after.data[field]),
+        })) }];
+      });
   }
   private async editingAccess(id: string, expectedChannel: string) {
     const stored = this.vault.get(editKey(id));

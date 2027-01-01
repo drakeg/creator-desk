@@ -10,7 +10,7 @@ import {
   safeStorage,
   shell,
 } from "electron";
-import { join, resolve, isAbsolute } from "node:path";
+import { basename, join, resolve, isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import {
@@ -33,7 +33,9 @@ import { saveIdeaInput, ideaIdInput } from "../shared/ideas";
 import { addCompetitorInput, competitorIdInput } from "../shared/competitors";
 import { dailySyncInput } from "../shared/youtube";
 import { researchInput } from "../shared/research";
-import { optimizationRequest, approvedMetadataUpdate, savedOptimizationDraftRequest, saveOptimizationDraftRequest } from "../shared/optimization";
+import { descriptionRules, optimizationRequest, approvedMetadataUpdate, savedOptimizationDraftRequest, saveOptimizationDraftRequest } from "../shared/optimization";
+import { reviewChannelInput, suggestInput, MAX_TRANSCRIPT } from "../shared/suggestions";
+import { parseTranscript } from "./shorts/transcript";
 import { commentIdInput, markCommentsInput, refreshCommentsInput } from "../shared/comments";
 import { AI } from "./shorts/ai";
 import { Shorts } from "./shorts/service";
@@ -88,6 +90,7 @@ let reports: Reports;
 let youtube: YouTube;
 let checks: CommentChecks;
 let replyDraft: AbortController | null = null;
+let suggesting: AbortController | null = null;
 let shorts: Shorts;
 const rendererPath = join(__dirname, "../renderer/index.html");
 const rendererURL = pathToFileURL(rendererPath).href;
@@ -128,6 +131,7 @@ function cancelBackground() {
   youtube.cancelAll();
   checks.cancel();
   replyDraft?.abort();
+  suggesting?.abort();
 }
 /** Cancellation bypasses the operation queue so it can interrupt an active fetch. */
 function handleImmediate(
@@ -211,6 +215,50 @@ function configureIPC() {
   handle("applyApprovedMetadata", approvedMetadataUpdate, (input) => youtube.applyApprovedMetadata(input));
   handle("getOwnVideoThumbnail", optimizationRequest, (input) => youtube.ownVideoThumbnail(input));
   handle("optimizeVideo", optimizationRequest, (input) => youtube.optimizeVideo(input));
+  // Like reply drafts, a slow local model must not hold up the rest of the app.
+  handleImmediate("suggestMetadata", suggestInput, async (input) => {
+    if (suggesting) throw new CoreError("INVALID_INPUT", "Suggestions are already being prepared.");
+    const controller = new AbortController();
+    suggesting = controller;
+    try {
+      const { kind, original } = suggestInput.parse(input);
+      const { context, check } = await youtube.suggestionContext(input);
+      const result = await shorts.ai.suggestMetadata(original.videoId, kind, context, controller.signal);
+      check();
+      return result;
+    } finally {
+      suggesting = null;
+    }
+  });
+  handleImmediate("cancelSuggestions", z.undefined(), () => {
+    suggesting?.abort();
+    return null;
+  });
+  handle("chooseVideoTranscript", z.undefined(), async () => {
+    const result = await dialog.showOpenDialog(window!, {
+      title: "Choose this video's transcript",
+      properties: ["openFile"],
+      filters: [{ name: "Transcript", extensions: ["srt", "vtt", "txt"] }],
+    });
+    const path = result.canceled ? undefined : result.filePaths[0];
+    if (!path) return null;
+    let text: string;
+    try {
+      const fd = openRegularFile(path, 2_000_000);
+      try { text = readFileSync(fd, "utf8"); } finally { closeSync(fd); }
+    } catch {
+      throw new CoreError("INVALID_INPUT", "That transcript could not be read. Choose a file under 2 MB.");
+    }
+    if (/\.(srt|vtt)$/i.test(path)) text = parseTranscript(text, Infinity).map(cue => cue.text).join("\n");
+    text = text.replace(/^\uFEFF/, "").trim();
+    if (!text || text.includes("\0") || text.length > MAX_TRANSCRIPT)
+      throw new CoreError("INVALID_INPUT", "Choose a text transcript of 240,000 characters or fewer.");
+    return { name: basename(path), text };
+  });
+  handle("reviewChannelMetadata", reviewChannelInput, (input) => youtube.reviewChannelMetadata(input));
+  handle("getDescriptionRules", z.undefined(), () => store.descriptionRules());
+  handle("saveDescriptionRules", descriptionRules, (input) => store.saveDescriptionRules(input));
+  handle("listMetadataChanges", z.undefined(), () => youtube.metadataChanges());
   handle("getOptimizationDraft", savedOptimizationDraftRequest, (input) => {
     const { videoId, channelId } = savedOptimizationDraftRequest.parse(input);
     return store.getOptimizationDraft(videoId, channelId);
@@ -529,7 +577,7 @@ else {
                   void dialog.showMessageBox({
                     message: `${brandName} ${app.getVersion()}`,
                     detail:
-                      "Review channel analytics, research topics, watch other public channels, plan video ideas, improve your own uploads, triage comments and create Shorts. Your work stays in a local database you can back up.",
+                      "Review channel analytics, research topics, watch other public channels, plan video ideas, improve your own uploads with optional AI suggestions, triage comments and create Shorts. Your work stays in a local database you can back up.",
                   });
                 },
               },

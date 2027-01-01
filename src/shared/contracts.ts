@@ -79,6 +79,13 @@ export interface DesktopCore {
   applyApprovedMetadata(input: import("./optimization").ApprovedMetadataUpdate): Promise<Result<import("./optimization").OptimizationResult>>;
   getOwnVideoThumbnail(input: { videoId: string }): Promise<Result<string | null>>;
   optimizeVideo(input: { videoId: string }): Promise<Result<import("./optimization").OptimizationResult>>;
+  suggestMetadata(input: import("./suggestions").SuggestInput): Promise<Result<import("./suggestions").Suggestions>>;
+  cancelSuggestions(): Promise<Result<null>>;
+  chooseVideoTranscript(): Promise<Result<{ name: string; text: string } | null>>;
+  reviewChannelMetadata(input: import("./suggestions").ReviewChannelInput): Promise<Result<import("./suggestions").ChannelReview>>;
+  getDescriptionRules(): Promise<Result<import("./optimization").DescriptionRules>>;
+  saveDescriptionRules(input: import("./optimization").DescriptionRules): Promise<Result<import("./optimization").DescriptionRules>>;
+  listMetadataChanges(): Promise<Result<import("./suggestions").MetadataChange[]>>;
   getOptimizationDraft(input: import("./optimization").SavedOptimizationDraftRequest): Promise<Result<import("./optimization").SavedOptimizationDraft | null>>;
   saveOptimizationDraft(input: import("./optimization").SaveOptimizationDraftRequest): Promise<Result<null>>;
   removeOptimizationDraft(input: import("./optimization").SavedOptimizationDraftRequest): Promise<Result<null>>;

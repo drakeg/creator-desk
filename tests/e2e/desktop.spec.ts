@@ -644,6 +644,19 @@ test("synchronizes daily analytics and uploads through the protected main-proces
       if (url.href === "http://localhost:11434/api/chat") {
         if (/Helpful viewer|fixture-editor|fixture-comment/.test(String(init?.body)))
           throw new Error("AI drafts must not receive names, IDs or credentials");
+        if (/alternative titles/.test(String(init?.body)))
+          return Response.json({ message: { content: JSON.stringify({ titles: [
+            { title: "Fixture upload: battery tour", improves: "specificity", reason: "Names what the tour covers." },
+            { title: "9 fixture secrets", improves: "hook", reason: "Gets more views." },
+          ] }) } });
+        if (/description draft/.test(String(init?.body)))
+          return Response.json({ message: { content: JSON.stringify({
+            description: "We walk through the battery bay. Buy it at https://invented.example.com/deal.",
+          }) } });
+        if (/Review the tags/.test(String(init?.body)))
+          return Response.json({ message: { content: JSON.stringify({
+            add: [{ tag: "battery bay", reason: "The video shows it." }], remove: [],
+          }) } });
         return Response.json({ message: { content: JSON.stringify({ reply: "Drafted: mount it low and fuse it." }) } });
       }
       if (url.hostname !== "www.googleapis.com")
@@ -894,6 +907,60 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await card.getByRole("button", { name: "Add tag Fixture upload to draft" }).click();
   await expect(card.getByLabel("Proposed tags (comma-separated)")).toHaveValue(/Fixture upload/);
   await expect(card.getByRole("checkbox", { name: "Approve tags change" })).not.toBeChecked();
+  // Suggestions need their own provider permission and only ever fill the local draft.
+  await expect(card.getByText(/set up a provider under/)).toBeVisible();
+  await card.getByRole("button", { name: "Remove tag rv solar from draft", exact: true }).click();
+  await expect(card.getByLabel("Proposed tags (comma-separated)")).toHaveValue("RV Solar, Fixture upload");
+  await optimize.getByText(/^Video suggestions · AI off/).click();
+  await optimize.getByLabel("Model").fill("fixture-model");
+  await optimize.getByLabel(/Allow this provider to read a video's title/).check();
+  await optimize.getByRole("button", { name: "Save video suggestions provider" }).click();
+  await expect(optimize.getByText(/^Video suggestions · AI on/)).toBeVisible();
+  await optimize.getByText(/^Video suggestions · AI on/).click();
+  const transcript = join(data, "tour.srt");
+  writeFileSync(transcript, "1\n00:00:01,000 --> 00:00:03,000\nWelcome to the battery bay.\n");
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
+  }, transcript);
+  await card.getByText(/^Transcript · optional/).click();
+  await card.getByRole("button", { name: "Choose SRT, VTT or text file" }).click();
+  await expect(card.getByLabel("Transcript text")).toHaveValue("Welcome to the battery bay.");
+  await card.getByRole("button", { name: "Suggest titles" }).click();
+  await expect(card.getByText(/Names what the tour covers/)).toBeVisible();
+  await expect(card.getByText(/gave no reason that your material supports/)).toBeVisible();
+  await expect(card.getByText(/Check before using/)).toHaveCount(1);
+  await card.getByRole("textbox", { name: "Title option 1" }).fill("Fixture upload: full battery tour");
+  await card.getByRole("button", { name: "Use title option 1" }).click();
+  await expect(card.getByLabel("Proposed title")).toHaveValue("Fixture upload: full battery tour");
+  await card.getByRole("button", { name: "Draft a description" }).click();
+  await expect(card.getByText(/Left out 1 sentence/)).toBeVisible();
+  await card.getByRole("button", { name: "Use as my description" }).click();
+  await expect(card.getByLabel("Proposed description")).toHaveValue("We walk through the battery bay.");
+  await card.getByRole("button", { name: "Suggest tag changes" }).click();
+  await card.getByRole("button", { name: "Add suggested tag battery bay" }).click();
+  await expect(card.getByLabel("Proposed tags (comma-separated)")).toHaveValue("RV Solar, Fixture upload, battery bay");
+  for (const field of ["title", "description", "tags"])
+    await expect(card.getByRole("checkbox", { name: `Approve ${field} change` })).not.toBeChecked();
+  await expect(card.getByRole("heading", { name: "Fixture upload", exact: true })).toBeVisible();
+  await card.getByRole("region", { name: "Suggestions for Fixture upload" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/video-suggestions.png", fullPage: true });
+  // Checking the wider channel, with a rule this channel chose.
+  await optimize.getByText("Check more of your channel").click();
+  await optimize.getByLabel(/Text every description should include/).fill("Gear links");
+  await optimize.getByRole("button", { name: "Save description rules" }).click();
+  await expect(optimize.getByText("Description rules saved.")).toBeVisible();
+  await optimize.getByRole("button", { name: "Check uploads" }).click();
+  const flagged = optimize.getByRole("list", { name: "Videos to look at" });
+  await expect(flagged.getByText(/No description · 1 duplicate tag/)).toBeVisible();
+  await page.screenshot({ path: "test-results/channel-check.png" });
+  await page.evaluate(() => document.documentElement.setAttribute("data-appearance", "dark"));
+  await page.screenshot({ path: "test-results/channel-check-dark.png" });
+  await page.evaluate(() => document.documentElement.removeAttribute("data-appearance"));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await flagged.getByRole("button", { name: "Open Fixture upload in the editor" }).click();
+  await expect(card).toHaveCount(1);
+  await expect(card.getByLabel("Proposed title")).toHaveValue("Fixture upload: full battery tour");
+  await optimize.getByText("Check more of your channel").click();
   await card.getByLabel("Proposed title").fill("Fixture upload with an accurate title");
   const reviewFilter = optimize.getByRole("checkbox", { name: /Show only videos needing review/ });
   await expect(reviewFilter).not.toBeChecked();
@@ -917,6 +984,10 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await approval.getByRole("button", { name: "Confirm and update this YouTube video" }).click();
   await expect(optimize.getByText(/YouTube confirmed and saved/)).toBeVisible();
   await expect(card.getByRole("heading", { name: "Fixture upload with an accurate title" })).toBeVisible();
+  const changeLog = optimize.getByText("Changes made from Creator Desk");
+  await changeLog.click();
+  await expect(optimize.locator(".change-history").getByText("Fixture upload with an accurate title")).toBeVisible();
+  await changeLog.click();
   await page.getByRole("button", { name: "Comments", exact: true }).click();
   const inbox = page.getByRole("region", { name: "Channel comments inbox" });
   await inbox.getByRole("button", { name: "Refresh comments" }).click();

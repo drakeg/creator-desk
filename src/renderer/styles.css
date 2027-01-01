@@ -2059,3 +2059,38 @@ dialog {
 .reply-review dt { color: var(--muted); font-size: 13px; margin-top: 8px; }
 .reply-review dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .reply-exact { padding: 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); }
+
+/* Title, description and tag suggestions, and the wider channel check. */
+.video-suggestions { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.video-suggestions h4 { margin: 6px 0 0; }
+.video-suggestions p { margin: 0; overflow-wrap: anywhere; }
+.video-suggestions input, .channel-review input, .channel-review textarea, .channel-review select {
+  width: 100%; min-width: 0; font: inherit; background: var(--canvas); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px;
+}
+.channel-review { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.channel-review > summary { cursor: pointer; font-weight: 600; }
+.channel-review .youtube-actions { align-items: end; flex-wrap: wrap; }
+.channel-review label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.review-rules { display: grid; gap: 12px; justify-items: start; margin: 12px 0; }
+.review-rules label { width: 100%; }
+.review-rules input { max-width: 160px; }
+.suggestion-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.suggestion-list li {
+  display: flex; justify-content: space-between; align-items: center; gap: 14px;
+  margin: 0; padding: 10px 0; border-top: 1px solid var(--line);
+}
+.suggestion-list li > div { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.suggestion-list li > .button { flex-shrink: 0; }
+.suggestion-list strong, .suggestion-list p { margin: 0; overflow-wrap: anywhere; }
+.suggestion-list p { color: var(--muted); font-size: 13px; }
+.suggestion-text { white-space: pre-wrap; padding: 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); }
+.change-history { list-style: none; margin: 0; padding: 0; }
+.change-history li { border-top: 1px solid var(--line); padding: 10px 0; }
+.change-history dl { display: grid; gap: 4px; margin: 0 0 10px; }
+.change-history dt { color: var(--muted); font-size: 13px; }
+.change-history dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.channel-review .youtube-actions > * { margin: 0; }
+.optimize-filters { display: grid; gap: 8px; }
+.optimize-filters label { display: flex; align-items: center; gap: 8px; }
+.optimize-filters input { width: 16px; height: 16px; flex: none; margin: 0; }

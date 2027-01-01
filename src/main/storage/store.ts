@@ -20,7 +20,7 @@ export { checkDatabase, SCHEMA_VERSION } from "./schema";
 import { checkDatabase, SCHEMA_VERSION, CREATE_REPORTS } from "./schema";
 import { migrateLegacyInbox } from "./comments";
 import { migrateV1 } from "./migrations";
-import { savedOptimizationDraft, type SavedOptimizationDraft } from "../../shared/optimization";
+import { DEFAULT_RULES, descriptionRules, savedOptimizationDraft, type DescriptionRules, type SavedOptimizationDraft } from "../../shared/optimization";
 const workspaceSchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -201,12 +201,24 @@ export class Store {
         const total = Number(this.db.prepare(
           "SELECT count(*) AS count FROM settings WHERE key LIKE ? AND key != ?"
         ).get(`optimization-draft:${workspaceId}:%`, key)?.count ?? 0);
-        if (total >= 8) throw new CoreError("INVALID_INPUT", "Maximum eight saved optimization drafts per workspace.");
+        if (total >= 50) throw new CoreError("INVALID_INPUT", "You have 50 saved video drafts in this workspace. Remove or publish one first.");
         this.db.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
           .run(key, value!);
       } else this.db.prepare("DELETE FROM settings WHERE key=?").run(key);
       return null;
     });
+  }
+  descriptionRules(): DescriptionRules {
+    const workspaceId = this.state().selectedWorkspaceId;
+    return workspaceId
+      ? descriptionRules.parse(this.setting(`description-rules:${workspaceId}`, DEFAULT_RULES)) : DEFAULT_RULES;
+  }
+  saveDescriptionRules(input: unknown): DescriptionRules {
+    const rules = descriptionRules.parse(input);
+    const workspaceId = this.state().selectedWorkspaceId;
+    if (!workspaceId) throw new CoreError("NOT_FOUND", "Choose a channel workspace first.");
+    this.transaction(() => this.put(`description-rules:${workspaceId}`, rules));
+    return rules;
   }
   saveWindowBounds(bounds: { width: number; height: number }) {
     this.transaction(() => this.put("windowBounds", bounds));
