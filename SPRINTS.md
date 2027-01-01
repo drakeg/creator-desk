@@ -23,7 +23,13 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
-## Cleaner Shorts and catch-up increment (in review, after v0.21.0)
+## Release checkpoint — v0.22.0 (in progress)
+
+- **Scope:** Minor release with cleaner Shorts cuts, installed AI models, more AI providers and the catch-up card ([#194](https://github.com/drakeg/creator-desk/pull/194)).
+- **Gate:** all four native builds, then all seven downloads checked against `SHA256SUMS.txt`.
+- **Open verification:** real footage, a real speech model and real provider accounts.
+
+## Cleaner Shorts and catch-up increment (merged in [#194](https://github.com/drakeg/creator-desk/pull/194), for v0.22.0)
 
 - **Sentence-aware edges:** suggested clips start and end on whole sentences, and **Move to whole sentences** does the same for a clip set by hand. Uses punctuation, or pauses when there is none.
 - **No overlapping suggestions:** when two share video, only the higher-ranked one is offered.
@@ -34,10 +40,10 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 - **Boundaries:** no new Google permission, API request to YouTube, dependency, database migration or paid service. Filler-word removal is not included.
 - **Open verification:** real footage with background noise, a real speech model's word times, and real accounts with each online provider.
 
-## Release checkpoint — v0.21.0 (in progress)
+## Release checkpoint — v0.21.0 (published January 1, 2027)
 
 - **Scope:** Minor release with comment insights, chapters, competitor alerts, agent access and the blurred Shorts background ([#192](https://github.com/drakeg/creator-desk/pull/192)).
-- **Gate:** all four native builds, then all seven downloads checked against `SHA256SUMS.txt`.
+- **Published:** [v0.21.0](https://github.com/drakeg/creator-desk/releases/tag/v0.21.0) from `d27efff`, with all four native builds green. All seven downloads match `SHA256SUMS.txt`.
 - **Open verification:** a real channel, a real AI model and a real Paperclip agent.
 
 ## Channel insight and agent access increment (merged in [#192](https://github.com/drakeg/creator-desk/pull/192), for v0.21.0)
