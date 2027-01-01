@@ -29,6 +29,9 @@ import type { ChannelEvidence } from "../../shared/evidence";
 import { RetentionCache } from "./retention-cache";
 import { fetchVideoRetention } from "./retention";
 import { fetchAudience, readAudience, saveAudience } from "./audience";
+import { auditCache, fetchAudit, saveAudit } from "./channel-audit";
+import { reserveSearch, searchesLeft } from "./search-allowance";
+import { auditQuery, type AuditQuery, type AuditRecord } from "../../shared/channel-audit";
 import { audienceQuery, type AudienceQuery } from "../../shared/audience";
 import { retentionQuery, type RetentionQuery } from "../../shared/retention";
 import { ingestReachReports } from "./reach-ingest";
@@ -92,6 +95,7 @@ export class YouTube {
   private reachControllers = new Map<string, AbortController>();
   private retentionControllers = new Map<string, AbortController>();
   private audienceControllers = new Map<string, AbortController>();
+  private auditControllers = new Map<string, AbortController>();
   private reachRefreshes = new Map<string, Promise<ReachOverview>>();
   private reachJobs = new Map<
     string,
@@ -283,6 +287,8 @@ export class YouTube {
     this.retentionControllers.clear();
     for (const controller of this.audienceControllers.values()) controller.abort();
     this.audienceControllers.clear();
+    for (const controller of this.auditControllers.values()) controller.abort();
+    this.auditControllers.clear();
     for (const controller of this.reachControllers.values()) controller.abort();
     this.reachControllers.clear();
     this.reachJobs.clear();
@@ -310,6 +316,7 @@ export class YouTube {
     this.reachControllers.get(id)?.abort();
     this.retentionControllers.get(id)?.abort();
     this.audienceControllers.get(id)?.abort();
+    this.auditControllers.get(id)?.abort();
     this.editAttempts.get(id)?.abort();
     this.editAttempts.delete(id);
     this.editErrors.delete(id);
@@ -474,28 +481,10 @@ export class YouTube {
     const connection = this.state();
     if (!connection.connected || !connection.snapshot)
       throw new CoreError("INVALID_INPUT", "Connect and sync your own YouTube channel before researching topics.");
-    const quotaKey = `research-quota:${id}`;
-    const today = new Date().toISOString().slice(0, 10);
-    const saved = z.object({
-      date: z.string(),
-      count: z.number().int().min(0).max(20),
-    }).safeParse(this.store.setting(quotaKey, { date: today, count: 0 }));
-    const used = saved.success && saved.data.date === today ? saved.data.count : 0;
-    if (used >= 20)
-      throw new CoreError("INVALID_INPUT", "Research limit reached for today (20 searches). Try again tomorrow.");
     const token = await this.access(id);
     if (this.workspace() !== id)
       throw new CoreError("CANCELLED", "Channel changed. Search cancelled.");
-    // Reserve a request before making network calls; a failed call can still consume quota.
-    this.store.transaction(() => {
-      const current = z.object({ date: z.string(), count: z.number().int().min(0).max(20) })
-        .safeParse(this.store.setting(quotaKey, { date: today, count: 0 }));
-      const count = current.success && current.data.date === today ? current.data.count : 0;
-      if (count >= 20) throw new CoreError("INVALID_INPUT", "Research search limit reached for today.");
-      this.store.db.prepare(
-        "INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-      ).run(quotaKey, JSON.stringify({ date: today, count: count + 1 }));
-    });
+    reserveSearch(this.store, id);
     const url = new URL("https://www.googleapis.com/youtube/v3/search");
     url.search = new URLSearchParams({
       part: "snippet",
@@ -526,10 +515,7 @@ export class YouTube {
         this.state().snapshot?.id !== connection.snapshot.id)
       throw new CoreError("CANCELLED", "Channel changed during research. Results discarded.");
     return combineResearchResults(query, search.data, details.data,
-      new Date().toISOString(), 20 - Number(
-        z.object({ date: z.string(), count: z.number().int().min(0).max(20) })
-          .parse(this.store.setting(quotaKey, { date: today, count: 20 })).count,
-      ));
+      new Date().toISOString(), searchesLeft(this.store, id));
   }
   /** Turns a JPEG into a short fingerprint. Set by the app, which has an image decoder. */
   fingerprint: (image: Buffer) => string | null = () => null;
@@ -1292,9 +1278,31 @@ export class YouTube {
       (token, transport, signal) => fetchAudience(token, query, transport, signal),
       (data) => saveAudience(this.store, id, query, data));
   }
+  audit(input: AuditQuery): AuditRecord | null {
+    const query = auditQuery.parse(input);
+    if (this.state().snapshot?.id !== query.channelId)
+      throw new CoreError("INVALID_INPUT", "Sync the connected YouTube channel before opening the channel audit.");
+    return auditCache.read(this.store, this.workspace(), query);
+  }
+  /** The most recently refreshed audit of the connected channel, whatever its dates. */
+  latestAudit(): AuditRecord | null {
+    const channelId = this.state().snapshot?.id;
+    return channelId ? auditCache.latest(this.store, this.workspace(), channelId) : null;
+  }
+  cancelAudit() {
+    this.auditControllers.get(this.workspace())?.abort();
+    return null;
+  }
+  async syncAudit(input: AuditQuery): Promise<AuditRecord> {
+    const query = auditQuery.parse(input);
+    const id = this.workspace();
+    return this.refreshAnalytics(this.auditControllers, query.channelId, "Channel audit",
+      (token, transport, signal) => fetchAudit(token, query, transport, signal),
+      (data) => saveAudit(this.store, id, query, data));
+  }
   /** One cancellable refresh per workspace, discarded if the account or channel changes. */
   private async refreshAnalytics<T, R>(
-    controllers: Map<string, AbortController>, channelId: string, name: "Retention" | "Audience",
+    controllers: Map<string, AbortController>, channelId: string, name: "Retention" | "Audience" | "Channel audit",
     load: (token: string, transport: Transport, signal: AbortSignal) => Promise<T>,
     save: (value: T, checked: () => void) => R,
   ): Promise<R> {

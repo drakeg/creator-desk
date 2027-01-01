@@ -5,6 +5,7 @@ import type { Destination } from "./navigation";
 import { Reach } from "./Reach";
 import { Retention } from "./Retention";
 import { Audience } from "./Audience";
+import { ChannelAudit } from "./ChannelAudit";
 import { YouTubeChanges } from "./YouTubeChanges";
 import { ReportLibrary } from "./ReportLibrary";
 import { ReportChart } from "./ReportChart";
@@ -12,14 +13,14 @@ const number = (n: number | null, digits = 0) =>
   n === null
     ? "Unavailable"
     : n.toLocaleString(undefined, { maximumFractionDigits: digits });
-export function Dashboard({ openSettings, open }: { openSettings: () => void; open: (page: Destination) => void }) {
+export function Dashboard({ openSettings, open, openKeywords }: { openSettings: () => void; openKeywords: () => void; open: (page: Destination) => void }) {
   const [connection, setConnection] = useState<YouTubeState | null>(null);
   const [history, setHistory] = useState<ChannelHistory | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [tab, setTab] = useState<"channel" | "reach" | "reports" | "retention" | "audience" | "changes">("channel");
+  const [tab, setTab] = useState<"channel" | "reach" | "reports" | "retention" | "audience" | "audit" | "changes">("channel");
   const [preset, setPreset] = useState("all");
   const [startDate, setStart] = useState("");
   const [endDate, setEnd] = useState("");
@@ -191,6 +192,13 @@ export function Dashboard({ openSettings, open }: { openSettings: () => void; op
           Audience
         </button>
         <button
+          className={`button ${tab === "audit" ? "primary" : "secondary"}`}
+          aria-pressed={tab === "audit"}
+          onClick={() => setTab("audit")}
+        >
+          Channel audit
+        </button>
+        <button
           className={`button ${tab === "changes" ? "primary" : "secondary"}`}
           aria-pressed={tab === "changes"}
           onClick={() => setTab("changes")}
@@ -207,6 +215,9 @@ export function Dashboard({ openSettings, open }: { openSettings: () => void; op
       </div>
       {tab === "changes" ? (
         <YouTubeChanges channelName={connection?.snapshot?.title ?? "this channel"} />
+      ) : tab === "audit" ? (
+        <ChannelAudit key={history?.channelId ?? "none"} history={history} connection={connection}
+          openSettings={openSettings} openKeywords={openKeywords} />
       ) : tab === "audience" ? (
         <Audience key={history?.channelId ?? "none"} history={history} connection={connection}
           openSettings={openSettings} />
@@ -231,7 +242,7 @@ export function Dashboard({ openSettings, open }: { openSettings: () => void; op
         </>
       ) : (
         <>
-          <CatchUp open={open} />
+          <CatchUp open={open} openKeywords={openKeywords} />
           <section className="channel-sync" aria-label="Channel history">
             <div className="setting-row">
               <div>

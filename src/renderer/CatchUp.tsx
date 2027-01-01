@@ -3,7 +3,9 @@ import type { CatchUp as CatchUpState, CatchUpGroup } from "../shared/catch-up";
 import type { Destination } from "./navigation";
 
 /** One look at what arrived since last time. It reads saved data only and never contacts YouTube. */
-export function CatchUp({ open }: { open: (page: Destination) => void }) {
+export function CatchUp({ open, openKeywords }: {
+  open: (page: Destination) => void; openKeywords: () => void;
+}) {
   const [value, setValue] = useState<CatchUpState | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -33,17 +35,18 @@ export function CatchUp({ open }: { open: (page: Destination) => void }) {
       if (mounted.current) setSaving(false);
     }
   }
-  const section = (title: string, { total, examples }: CatchUpGroup, label: string, page: Destination) =>
+  const section = (title: string, { total, examples }: CatchUpGroup, label: string, page: Destination,
+    go = () => open(page)) =>
     total > 0 && <li key={title}>
       <div>
         <strong>{title}</strong>
         {examples.map(item => <p key={item.id}>{item.text} <span className="field-note">· {item.detail}</span></p>)}
         {total > examples.length && <p className="field-note">and {total - examples.length} more</p>}
       </div>
-      <button type="button" className="button secondary" onClick={() => open(page)}>{label}</button>
+      <button type="button" className="button secondary" onClick={go}>{label}</button>
     </li>;
   const count = (total: number, one: string, many = `${one}s`) => `${total} ${total === 1 ? one : many}`;
-  const total = value ? value.comments.total + value.competitors.total + value.agents.total : 0;
+  const total = value ? value.comments.total + value.competitors.total + value.ranks.total + value.agents.total : 0;
   if (!value && !error) return null;
   return <section className="channel-sync catch-up" aria-label="Since you last looked">
     <div className="setting-row">
@@ -58,12 +61,13 @@ export function CatchUp({ open }: { open: (page: Destination) => void }) {
     {value && (total ? <ul className="suggestion-list">
       {section(count(value.comments.total, "new comment"), value.comments, "Open Comments", "Comments")}
       {section(count(value.competitors.total, "competitor change"), value.competitors, "Open Competitors", "Competitors")}
+      {section(count(value.ranks.total, "rank change"), value.ranks, "Open Keywords", "Research", openKeywords)}
       {section(`${count(value.agents.total, "proposal")} from your agents`, value.agents,
         value.agents.drafts ? "Open Optimize" : "Open Projects", value.agents.drafts ? "Optimize" : "Projects")}
     </ul> : <p role="status">You are caught up.</p>)}
     {value && value.agents.drafts > 0 && value.agents.ideas > 0 && <p className="field-note">
       Agents' video drafts are in Optimize, under Saved versions. Their ideas are in Projects.</p>}
-    <p className="field-note">From saved data. Refresh Comments or Competitors, or turn on their checks, to bring in more.
+    <p className="field-note">From saved data. Refresh Comments, Competitors or Keywords, or turn on their checks, to bring in more.
       Marking as seen only clears this card.</p>
   </section>;
 }

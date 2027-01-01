@@ -6,7 +6,7 @@ Creator Desk can let your own AI agents, such as a Paperclip team, read your sav
 
 | Permission | Tools |
 | --- | --- |
-| Read only | `get_channel`, `list_videos`, `videos_to_review`, `get_video`, `comment_insights`, `list_comments`, `competitor_videos`, `competitor_changes`, `list_ideas` |
+| Read only | `get_channel`, `list_videos`, `videos_to_review`, `get_video`, `comment_insights`, `list_comments`, `competitor_videos`, `competitor_changes`, `channel_audit`, `keyword_ideas`, `keyword_ranks`, `list_ideas` |
 | Read and suggest | All of the above, plus `propose_video_draft` and `propose_idea` |
 
 There is no tool that publishes, replies, deletes or changes a setting. A proposed video draft appears in **Optimize** under that video's **Saved versions**, with the agent's name. You load it, edit it and approve each field as usual. A proposed idea appears in **Projects**. **Dashboard** lists both under **Since you last looked**.

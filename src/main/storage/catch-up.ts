@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { catchUp, lastLook, type AgentProposal, type CatchUp, type LastLook } from "../../shared/catch-up";
 import type { InboxSnapshot } from "../../shared/comments";
 import type { CompetitorList } from "../../shared/competitors";
+import type { KeywordRecord } from "../../shared/keywords";
 import { CoreError } from "../../shared/contracts";
 import { DraftVersions } from "./draft-versions";
 import { Ideas } from "./ideas";
@@ -35,15 +36,16 @@ export class CatchUpCard {
     if (!id) throw new CoreError("INVALID_INPUT", "Select a channel workspace first.");
     return PREFIX + id;
   }
-  get({ channelId, inbox, competitors, agentNames, uploads }: {
+  get({ channelId, inbox, competitors, agentNames, uploads, keywords = [] }: {
     channelId: string | null; inbox: InboxSnapshot | null; competitors: CompetitorList;
-    agentNames: string[]; uploads: readonly { id: string; title: string }[];
+    agentNames: string[]; uploads: readonly { id: string; title: string }[]; keywords?: readonly KeywordRecord[];
   }): CatchUp {
     const saved = lastLook.safeParse(this.store.setting<unknown>(this.key(), null));
     return catchUp({
       now: this.now().toISOString(), seen: saved.success ? saved.data : null, inbox,
       events: competitors.events,
       channels: new Map(competitors.channels.map(channel => [channel.channelId, channel.title])),
+      keywords,
       proposals: agentProposals(this.store, channelId, agentNames),
       videoTitles: new Map(uploads.map(upload => [upload.id, upload.title])),
     });

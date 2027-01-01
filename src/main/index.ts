@@ -41,6 +41,11 @@ import { saveIdeaInput, ideaIdInput } from "../shared/ideas";
 import {
   addCompetitorInput, competitorIdInput, pictureFingerprint, setCompetitorChecksInput,
 } from "../shared/competitors";
+import { Keywords } from "./youtube/keywords";
+import { KeywordChecks } from "./youtube/keyword-checks";
+import { savedKeywordIdeas } from "./youtube/keyword-ideas";
+import { checkKeywordInput, keywordIdInput, rankText, setKeywordChecksInput, trackKeywordInput } from "../shared/keywords";
+import { auditQuery } from "../shared/channel-audit";
 import { CompetitorChecks } from "./youtube/competitor-checks";
 import { AGENT_PORT, agentKeyIdInput, createAgentKeyInput, setAgentAccessInput, type AgentAccessState } from "../shared/agents";
 import { AgentAccess } from "./agents/access";
@@ -106,6 +111,7 @@ let reports: Reports;
 let youtube: YouTube;
 let checks: CommentChecks;
 let competitorChecks: CompetitorChecks;
+let keywordChecks: KeywordChecks;
 let agents: AgentAccess;
 let agentServer: AgentServer;
 let replyDraft: AbortController | null = null;
@@ -146,6 +152,7 @@ function handle(
   });
 }
 const competitors = () => new Competitors(store, () => youtube.publicReader());
+const keywords = () => new Keywords(store, () => youtube.publicReader());
 /** Runs something in the same queue as the creator's own actions. */
 function enqueue<T>(operation: () => Promise<T>): Promise<T> {
   const next = operations.then(() => {
@@ -211,6 +218,9 @@ function configureIPC() {
   handle("getAudience", audienceQuery, (input) => youtube.audience(audienceQuery.parse(input)));
   handle("syncAudience", audienceQuery, (input) => youtube.syncAudience(audienceQuery.parse(input)));
   handleImmediate("cancelAudience", z.undefined(), () => youtube.cancelAudience());
+  handle("getAudit", auditQuery, (input) => youtube.audit(auditQuery.parse(input)));
+  handle("syncAudit", auditQuery, (input) => youtube.syncAudit(auditQuery.parse(input)));
+  handleImmediate("cancelAudit", z.undefined(), () => youtube.cancelAudit());
   handle("syncReach", z.undefined(), () => youtube.syncReach());
   handle("cancelReach", z.undefined(), () => youtube.cancelReach());
   handle("getChannelHistory", z.undefined(), () => youtube.history());
@@ -232,6 +242,7 @@ function configureIPC() {
       channelId: snapshot?.id ?? null,
       inbox: connected && snapshot ? youtube.commentsInbox() : null,
       competitors: competitors().list(),
+      keywords: keywords().list().keywords,
       // Work by an agent whose key was removed still counts.
       agentNames: [...agents.keys().map(key => key.name), ...agents.activity().map(entry => entry.agent).filter(name => name !== "You")],
       uploads: history && history.channelId === snapshot?.id ? history.uploads?.rows ?? [] : [],
@@ -274,6 +285,18 @@ function configureIPC() {
     const { channelId } = competitorIdInput.parse(input);
     await shell.openExternal(`https://www.youtube.com/channel/${channelId}`);
     return null;
+  });
+  handle("listKeywords", z.undefined(), () => keywords().list());
+  handle("checkKeyword", checkKeywordInput, (input) => keywords().check(input));
+  handle("recheckKeyword", keywordIdInput, (input) => keywords().recheck(input));
+  handle("trackKeyword", trackKeywordInput, (input) => keywords().track(input));
+  handle("removeKeyword", keywordIdInput, (input) => keywords().remove(input));
+  handle("getKeywordIdeas", z.undefined(), () => savedKeywordIdeas({ youtube, competitors, keywords }));
+  handleImmediate("getKeywordChecks", z.undefined(), () => keywordChecks.state());
+  handle("setKeywordChecks", setKeywordChecksInput, (input) => {
+    const result = keywordChecks.set(input);
+    void keywordChecks.tick().catch(() => {});
+    return result;
   });
   handle("researchVideos", researchInput, (input) => youtube.research(input));
   // Fixed destination only; never accept a renderer-supplied external URL.
@@ -634,9 +657,16 @@ else {
           body: events[0]!.title,
         }).show();
       });
+      keywordChecks = new KeywordChecks(store, youtube, keywords, enqueue, ({ keyword, points }, { from, to }) => {
+        if (!Notification.isSupported()) return;
+        new Notification({
+          title: `“${keyword}”: ${rankText(to, points.at(-1)!.results)}`,
+          body: `Your best video was ${rankText(from, points.at(-2)!.results)} at the check before.`,
+        }).show();
+      });
       agents = new AgentAccess(store.root);
       agentServer = new AgentServer(agents, (name, input, key) => enqueue(() => runAgentTool(name, input, key, {
-        store, youtube, competitors, useYouTube: () => agents.useYouTube(),
+        store, youtube, competitors, keywords, useYouTube: () => agents.useYouTube(),
       })), app.getVersion(), Number(process.env.CREATOR_DESK_AGENT_PORT) || AGENT_PORT);
       if (agents.enabled) void agentServer.start();
       // Checks stop with the app. There is no background service.
@@ -644,6 +674,7 @@ else {
         if (closing) return;
         void checks.tick().catch(() => {});
         void competitorChecks.tick().catch(() => {});
+        void keywordChecks.tick().catch(() => {});
       }, 30_000);
       shorts = new Shorts(store, new AI(store, vault));
       protocol.handle("creator-media", (request) => shorts.response(request));

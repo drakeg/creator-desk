@@ -22,9 +22,9 @@ Creator Desk builds its features independently. No code was copied from these pr
 | Compare thumbnails | Included | — |
 | Comment analysis | Included: questions, requests, problems and shared topics | — |
 | Chapter generator | Included, from a timed transcript | — |
-| Keyword scores, keyword tracking | Topic search only | P1, with visible measures instead of invented volume |
+| Keyword scores, keyword tracking | Keyword ideas, plain measures and rank tracking, in review for v0.23.0 | No invented volume or score |
 | Title and thumbnail change history | Own changes, and watched competitors for 30 days | — |
-| Channel audit, subscriber analysis | Partly: Audience and metadata checks | P1 |
+| Channel audit, subscriber analysis | Channel audit, in review for v0.23.0 | Done once released |
 | Trend alerts, most viewed | Watched channels only | Wider trends: P2 |
 | Script writer, daily ideas, AI coach | Missing | P2, with the creator's own AI provider |
 | Title and description translations | Missing | P2 |

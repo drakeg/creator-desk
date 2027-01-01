@@ -608,7 +608,10 @@ test("synchronizes daily analytics and uploads through the protected main-proces
       const dimension = url.searchParams.get("dimensions");
       if (url.hostname === "youtubeanalytics.googleapis.com" && dimension !== "day") {
         const audience: Record<string, unknown[][]> = {
-          "": [[150, 600]],
+          "": [[150, 600, 7, 2].slice(0, url.searchParams.get("metrics")!.split(",").length)],
+          insightTrafficSourceType: [["YT_SEARCH", 90, 400], ["SHORTS", 60, 200]],
+          insightTrafficSourceDetail: [["fixture upload", 30, 90], ["rv battery bank", 20, 80]],
+          video: [["abcdefghijk", 150, 600, 6, 1]],
           country: [["CA", 40, 160], ["US", 100, 400]],
           deviceType: [["MOBILE", 50, 100], ["TV", 100, 500]],
           subscribedStatus: [["SUBSCRIBED", 60, 300], ["UNSUBSCRIBED", 90, 300]],
@@ -672,6 +675,13 @@ test("synchronizes daily analytics and uploads through the protected main-proces
       if (url.pathname.endsWith("/playlistItems") && url.searchParams.get("playlistId") === "UUrival")
         return Response.json({ items: [1, 2, 3, 4, 5, 6].map((n) =>
           ({ contentDetails: { videoId: `rivalvideo${n}` } })) });
+      if (url.pathname.endsWith("/channels") && url.searchParams.get("part") === "statistics")
+        return Response.json({ items: [{ id: rival, statistics: { subscriberCount: "4200" } }] });
+      if (url.pathname.endsWith("/videos") && url.searchParams.get("part") === "snippet,statistics")
+        return Response.json({ items: [{
+          id: "zzzzzzzzzzz", statistics: { viewCount: "2500" },
+          snippet: { title: "RV solar battery upgrade", channelId: rival, channelTitle: "Fixture research channel", publishedAt: "2026-01-04T10:00:00Z" },
+        }] });
       if (url.pathname.endsWith("/videos") && url.searchParams.get("id")?.startsWith("rivalvideo"))
         return Response.json({ items: [1, 2, 3, 4, 5, 6].map((n) => ({
           id: `rivalvideo${n}`,
@@ -861,7 +871,7 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await research.getByRole("button", { name: "Research videos" }).click();
   await expect(research.getByRole("heading", { name: "RV solar battery upgrade" })).toBeVisible();
   await expect(research.getByText(/2,500/)).toBeVisible();
-  await expect(research.getByText(/19 research searches remaining today/)).toBeVisible();
+  await expect(research.getByText(/39 research searches remaining today/)).toBeVisible();
   // Research becomes an original idea, and a source title cannot be reused as the concept.
   await research.getByRole("button", { name: "Save an idea" }).click();
   const editor = page.getByRole("dialog", { name: "Save an idea" });
@@ -1208,6 +1218,28 @@ test("synchronizes daily analytics and uploads through the protected main-proces
   await page.getByRole("button", { name: "Connected channel", exact: true }).click();
   await page.getByRole("button", { name: "Audience", exact: true }).click();
   await expect(countries.locator("tbody tr").first()).toContainText("71.4%");
+  // The audit explains where growth came from, and leads into keywords.
+  await page.getByRole("button", { name: "Channel audit", exact: true }).click();
+  const audit = page.getByRole("region", { name: "Channel audit" });
+  await audit.getByRole("button", { name: "Refresh audit" }).click();
+  await expect(audit.getByRole("region", { name: "Traffic sources" }).locator("tbody tr").first()).toContainText("YouTube search");
+  await expect(audit.getByRole("region", { name: "Subscribers by video" })).toContainText("These videos gained 6 of 7 subscribers");
+  await expect(audit.getByRole("region", { name: "Search terms" }).locator("tbody tr").nth(1)).toContainText("None say it");
+  await page.screenshot({ path: "test-results/channel-audit.png", fullPage: true });
+  await audit.getByRole("button", { name: "Check where you rank" }).click();
+  const keywords = page.getByRole("region", { name: "Keywords", exact: true });
+  await keywords.getByRole("button", { name: "Check idea rv battery bank" }).click();
+  const keyword = keywords.getByRole("article", { name: "Keyword rv battery bank" });
+  await expect(keyword).toContainText("Your videos are not in the 1 result");
+  await expect(keyword).toContainText("4,200");
+  await expect(keywords.getByText(/38 left today/)).toBeVisible();
+  await keywords.getByLabel("Check tracked keywords").selectOption("24");
+  await expect(keywords.getByText(/Next check around/)).toBeVisible();
+  await keyword.getByText("Who ranks now").click();
+  await expect(keyword.getByRole("button", { name: "RV solar battery upgrade" })).toBeVisible();
+  await page.screenshot({ path: "test-results/keywords.png", fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: "Connected channel", exact: true }).click();
   await page.getByLabel("Search channel videos").fill("not present");
   await expect(

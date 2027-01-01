@@ -2187,3 +2187,18 @@ dialog {
   color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
 }
 .ai-provider .studio-form-grid > label { align-content: start; }
+
+/* Keywords: plain counts per phrase, rank history and a compact country choice. */
+.keyword-measures { display: grid; gap: 6px; margin: 12px 0; font-size: 13px; }
+.keyword-measures div { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.keyword-measures dt { color: var(--muted); }
+.keyword-measures dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.research-search .keyword-region { flex: 0 1 200px; }
+.research-result details { margin: 10px 0; min-width: 0; }
+.research-result summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.research-result .text-button { text-align: left; }
+.research-result .change-toolbar .desk-check { display: flex; align-items: center; gap: 8px; }
+.rank-history { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.rank-history span { display: inline-block; min-width: 96px; color: var(--muted); }
+.retention-content > .change-summary { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.research-result .analytics-table th:first-child, .research-result .analytics-table td:first-child { width: 48px; }

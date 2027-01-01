@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+/** YouTube allows an app 100 searches a day by default. This is one channel's share of them,
+ * used by topic research, keyword checks and rank tracking together. */
+export const SEARCHES_PER_DAY = 40;
+/** Scheduled rank checks stop here, so the creator can always search by hand. */
+export const SEARCH_RESERVE = 15;
+
 export const researchInput = z.object({
   query: z.string().trim().min(2).max(100),
 }).strict();
@@ -18,7 +24,7 @@ export const researchResults = z.object({
   query: z.string().min(2).max(100),
   fetchedAt: z.iso.datetime(),
   videos: z.array(researchVideo).max(10),
-  queriesRemainingToday: z.number().int().min(0).max(20),
+  queriesRemainingToday: z.number().int().min(0).max(SEARCHES_PER_DAY),
 }).strict();
 export type ResearchResults = z.infer<typeof researchResults>;
 

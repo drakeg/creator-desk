@@ -24,6 +24,7 @@ import type { Destination } from "./navigation";
 export default function App() {
   const [state, setState] = useState<CoreState | null>(null);
   const [page, setPage] = useState<Destination>("Dashboard");
+  const [researchTab, setResearchTab] = useState<"topics" | "keywords">("topics");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -116,6 +117,7 @@ export default function App() {
     });
   }
   function navigate(next: Destination) {
+    setResearchTab("topics");
     userNavigated.current = true;
     setPage(next);
     setNotice("");
@@ -262,7 +264,7 @@ export default function App() {
           ) : page === "Optimize" ? (
             <Optimize key={selected?.id} />
           ) : page === "Research" ? (
-            <Research key={selected?.id} />
+            <Research key={selected?.id} start={researchTab} />
           ) : page === "Studio" ? (
             <ShortsStudio key={selected?.id} />
           ) : page === "Competitors" ? (
@@ -274,6 +276,7 @@ export default function App() {
               key={selected?.id}
               openSettings={() => navigate("Settings")}
               open={navigate}
+              openKeywords={() => { navigate("Research"); setResearchTab("keywords"); }}
             />
           )}
         </main>

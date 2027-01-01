@@ -9,13 +9,13 @@ export const audienceQuery = z.object({
 });
 export type AudienceQuery = z.infer<typeof audienceQuery>;
 
-const amount = z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER);
+export const amount = z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER);
 /** Compact [code, views, minutes watched] rows keep a full country list in one record. */
-const volumeRow = z.tuple([z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), amount, amount]);
+export const volumeRow = z.tuple([z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), amount, amount]);
 export type VolumeRow = z.infer<typeof volumeRow>;
-const distinct = (rows: unknown[][], columns: number) =>
+export const distinct = (rows: unknown[][], columns: number) =>
   new Set(rows.map((row) => row.slice(0, columns).join("|"))).size === rows.length;
-const volumeRows = (max: number) => z.array(volumeRow).max(max)
+export const volumeRows = (max: number) => z.array(volumeRow).max(max)
   .refine((rows) => distinct(rows, 1), "Duplicate audience rows.");
 export const MAX_COUNTRIES = 260;
 export const audienceData = z.object({
