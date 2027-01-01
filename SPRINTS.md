@@ -31,10 +31,10 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 - **Boundaries:** suggestions only fill local drafts. No new Google permission, dependency, database migration or paid service.
 - **Open verification:** live Google-account behavior and a real AI model; CI uses synthetic responses.
 
-## Release checkpoint — v0.18.0 (prepared, not yet published)
+## Release checkpoint — v0.18.0 (published December 31, 2026)
 
 - **Scope:** Minor release with the comments inbox ([#183](https://github.com/drakeg/creator-desk/pull/183)) and confirmed replies with opt-in checks ([#186](https://github.com/drakeg/creator-desk/pull/186)).
-- **Publishing:** Merging the version bump to `main` publishes the release once all four native builds pass. Verify the seven downloads and `SHA256SUMS.txt` on the release page before calling it complete.
+- **Published:** [v0.18.0](https://github.com/drakeg/creator-desk/releases/tag/v0.18.0) from `8b5209f`, with all four native builds green. All seven downloads match `SHA256SUMS.txt`.
 - **Open verification:** Live posting and checks. Issues [#48](https://github.com/drakeg/creator-desk/issues/48) and [#49](https://github.com/drakeg/creator-desk/issues/49) stay open until the owner confirms them on a real channel.
 
 ## Comments inbox increment (merged in [#183](https://github.com/drakeg/creator-desk/pull/183), for v0.18.0)
@@ -45,7 +45,7 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 - **Boundaries:** read-only, user-triggered, existing permissions only. Replies are shown but not saved. Posting replies stays in [#49](https://github.com/drakeg/creator-desk/issues/49); background checks stay in #48.
 - **Open verification:** live Google-account behavior is untested; CI uses synthetic YouTube responses.
 
-## Release checkpoint — v0.17.0 (prepared, not yet published)
+## Release checkpoint — v0.17.0 (published December 31, 2026)
 
 - **Scope:** Minor release with Projects and Competitors ([#175](https://github.com/drakeg/creator-desk/pull/175)), Audience and the unassigned-runner retry ([#177](https://github.com/drakeg/creator-desk/pull/177)), the npm audit fixes ([#180](https://github.com/drakeg/creator-desk/pull/180)), and the comments storage fix that lets affected apps open again ([#182](https://github.com/drakeg/creator-desk/pull/182)).
 - **Publishing:** Merging the version bump to `main` publishes the release once all four native builds pass. Verify the seven downloads and `SHA256SUMS.txt` on the release page before calling it complete.
