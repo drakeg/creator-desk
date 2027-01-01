@@ -1,3 +1,33 @@
+Creator Desk 0.18.0 — Comment inbox and replies
+
+Read whole conversations, catch up on older comments, and answer them without leaving the app. Nothing is posted until you confirm the exact text.
+
+New: Replies
+- Write a reply in the inbox, or ask your own AI provider for a draft you can edit. AI drafts are off until you allow them for comment replies.
+- A review step shows the channel, video, parent comment and exact text. Only "Confirm and post this reply" sends anything.
+- Before sending, the app rereads the comment and stops if it was deleted, edited or closed to replies. An uncertain post is never sent again automatically.
+
+New: Comment checks
+- Optional checks every 15, 30, 60 or 180 minutes, per channel, only while the app is open. They are off by default and never post anything.
+
+Improved: Comments inbox
+- "Show all replies" reads up to 500 replies in a conversation and settles an unknown response status.
+- Load the newest 100, 300 or 500 conversations. A shorter refresh keeps older saved ones and their reviewed marks.
+- Filter by video or last activity, search video titles, mark all matching comments reviewed with Undo, and open the exact comment on YouTube.
+- An empty inbox is now distinct from conversations YouTube no longer returns, and your own reply no longer marks a conversation as new.
+- Reviews made while a refresh is running are no longer lost.
+
+Permissions
+- Reading comments needs nothing new. Posting a reply uses the existing, separate Google editing permission.
+
+Before you upgrade
+- Back up your workspace. Reply records and check settings are included in backups. There is no database migration.
+- macOS packages are ad hoc signed and not notarized. Windows builds are unsigned.
+
+Not yet verified
+- Replies and checks are tested with synthetic YouTube responses, not a live Google account or a real AI model.
+
+---
 Creator Desk 0.17.0 — Projects, Competitors and Audience
 
 Three working areas replace the last placeholder tabs. Everything runs on your computer with the YouTube access you already granted. No new Google permission or paid service is needed.
