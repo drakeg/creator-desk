@@ -1,3 +1,39 @@
+Creator Desk 0.19.0 — Title, description and tag suggestions
+
+Improve videos you have already published. Suggestions fill a local draft, and YouTube changes only after you approve each field.
+
+New: Suggestions from your own AI provider
+- Up to five editable titles, each with its length and the reason for it.
+- A description draft added above or below your current text, which stays in place.
+- Tags to add and remove, each with a reason.
+- Optional transcript, pasted or from an SRT, VTT or text file. It is kept only until you close the app.
+- Suggestions are off until you add a provider and allow them. Ollama works. Video IDs, analytics and Google credentials are not sent.
+
+New: Checks on AI answers
+- Links, times and promotions that are not in your material are left out.
+- Numbers that are not in your material are marked "Check before using". Other facts are not verified, so read the text before you use it.
+- A request stops if the video changed on YouTube since it was loaded.
+
+New: Without AI
+- Check up to 500 uploads for empty or short descriptions, sections you expect, and tags to review. Any result opens in the editor.
+- See repeated tags, tags your video never mentions, and the 500-character limit.
+- The review step warns when an edit would remove links or disclosures.
+- See the last 50 changes made from Creator Desk, with before and after text.
+
+Improved
+- Save up to 50 drafts per workspace, up from 8.
+
+Permissions
+- No new Google permission. Updating a video still uses the existing, separate editing permission.
+
+Before you upgrade
+- Back up your workspace. There is no database migration.
+- macOS packages are ad hoc signed and not notarized. Windows builds are unsigned.
+
+Not yet verified
+- Suggestions are tested with synthetic YouTube and AI responses, not a live Google account or a real AI model.
+
+---
 Creator Desk 0.18.0 — Comment inbox and replies
 
 Read whole conversations, catch up on older comments, and answer them without leaving the app. Nothing is posted until you confirm the exact text.
