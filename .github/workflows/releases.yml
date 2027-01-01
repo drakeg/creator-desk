@@ -19,7 +19,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: desktop-release-${{ github.ref }}
+  # Each main commit has its own group. In a shared group GitHub keeps only one
+  # waiting run, so quick merges could cancel a release build before it started.
+  group: desktop-release-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: false
 jobs:
   build:
@@ -95,6 +97,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          # The parent commit shows whether this commit changed the version.
+          fetch-depth: 2
       - name: Check whether this version needs publishing
         id: release
         env:

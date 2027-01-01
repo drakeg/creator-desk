@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { releaseStatus } from "../../scripts/release-status.mjs";
+import {
+  releaseDecision,
+  releaseStatus,
+} from "../../scripts/release-status.mjs";
 
 describe("release publication status", () => {
   it("publishes a new version or resumes an existing draft", async () => {
@@ -29,5 +32,31 @@ describe("release publication status", () => {
       releaseStatus(Response.json({ draft: "false" })),
     ).rejects.toThrow("Invalid GitHub release response");
     await expect(releaseStatus(new Response("not JSON"))).rejects.toThrow();
+  });
+});
+
+describe("which commit may publish a version", () => {
+  const bump = { version: "0.20.0", parentVersion: "0.19.0" };
+  const later = { version: "0.20.0", parentVersion: "0.20.0" };
+
+  it("publishes or resumes from the commit that changed the version", () => {
+    expect(releaseDecision({ status: "new", ...bump })).toBe("publish");
+    expect(releaseDecision({ status: "draft", ...bump })).toBe("publish");
+  });
+
+  it("never publishes a later merge while the release build is unfinished", () => {
+    expect(releaseDecision({ status: "new", ...later })).toBe(
+      "not-release-commit",
+    );
+    expect(releaseDecision({ status: "draft", ...later })).toBe(
+      "not-release-commit",
+    );
+  });
+
+  it("leaves a published version alone for every commit", () => {
+    for (const commit of [bump, later])
+      expect(releaseDecision({ status: "published", ...commit })).toBe(
+        "already-published",
+      );
   });
 });

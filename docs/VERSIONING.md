@@ -19,3 +19,4 @@ During the pre-1.0 period, do **not** bump major merely to create another testin
 - Never rewrite an already-published tag. A correction gets a new patch number.
 - Keep release notes explicit about what is working versus what is still backlog. Do not call paid vidIQ fully replaced until its user-tested acceptance target is met.
 - Avoid merging broken CI or bypassing missing credentials by loosening source/ownership checks.
+- Only the commit that changes the version in `package.json` can publish that version. Later merges build and test, but never publish under it. If the release build fails because of the code, fix it and release a new patch version.
