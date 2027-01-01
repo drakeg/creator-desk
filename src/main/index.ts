@@ -30,6 +30,8 @@ import { audienceQuery } from "../shared/audience";
 import { saveChange, changeId, officialYouTubeSource } from "../shared/youtube-changes";
 import { YouTubeChanges } from "./youtube/change-tracker";
 import { Competitors } from "./youtube/competitors";
+import { CatchUpCard } from "./storage/catch-up";
+import { lastLook } from "../shared/catch-up";
 import { Ideas } from "./storage/ideas";
 import { DraftVersions } from "./storage/draft-versions";
 import { removeDraftVersionInput, saveDraftVersionInput } from "../shared/draft-versions";
@@ -187,7 +189,7 @@ function handleImmediate(
   });
 }
 function configureIPC() {
-  registerShorts(handle, shorts, () => window!);
+  registerShorts(handle, handleImmediate, shorts, () => window!);
   handle("openGoogleSetup", openGoogleSetupInput, async (input) => {
     await shell.openExternal(googleSetupURL(input));
     return null;
@@ -223,6 +225,19 @@ function configureIPC() {
       await shell.openExternal(`https://www.youtube.com/watch?v=${videoId}`);
       return null;
     });
+  handle("getCatchUp", z.undefined(), () => {
+    const { snapshot, connected } = youtube.state();
+    const history = youtube.history();
+    return new CatchUpCard(store).get({
+      channelId: snapshot?.id ?? null,
+      inbox: connected && snapshot ? youtube.commentsInbox() : null,
+      competitors: competitors().list(),
+      // Work by an agent whose key was removed still counts.
+      agentNames: [...agents.keys().map(key => key.name), ...agents.activity().map(entry => entry.agent).filter(name => name !== "You")],
+      uploads: history && history.channelId === snapshot?.id ? history.uploads?.rows ?? [] : [],
+    });
+  });
+  handle("markCaughtUp", lastLook, (input) => new CatchUpCard(store).mark(input));
   handle("listIdeas", z.undefined(), () => new Ideas(store).list());
   handle("saveIdea", saveIdeaInput, (input) => new Ideas(store).save(saveIdeaInput.parse(input)));
   handle("removeIdea", ideaIdInput, (input) => new Ideas(store).remove(ideaIdInput.parse(input)));

@@ -20,7 +20,23 @@ export function filters(value: Clip) {
     : value.fit === "fit"
       ? "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black"
       : `scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280:(iw-ow)*${value.focus}:(ih-oh)/2`;
-  return `${base},setsar=1${value.captions ? ",subtitles=captions.srt:force_style='Fontsize=18,Alignment=2,MarginV=55,Outline=2'" : ""}`;
+  return `${base},setsar=1${value.captions ? `${value.captionStyle === "words" ? ",subtitles=captions.ass"
+    : ",subtitles=captions.srt:force_style='Fontsize=18,Alignment=2,MarginV=55,Outline=2'"}` : ""}`;
+}
+/** One graph for picture and sound, so both lose exactly the same moments. */
+export function cutFilters(value: Clip, parts: { start: number; end: number }[]) {
+  const each = (make: (i: number, range: string) => string) =>
+    parts.map((part, i) => make(i, `start=${part.start.toFixed(6)}:end=${part.end.toFixed(6)}`)).join(";");
+  const names = (prefix: string) => parts.map((_, i) => `[${prefix}${i}]`).join("");
+  const n = parts.length;
+  return [
+    `[0:v:0]setpts=PTS-STARTPTS,fps=30,split=${n}${names("a")}`,
+    each((i, range) => `[a${i}]trim=${range},setpts=PTS-STARTPTS[v${i}]`),
+    `[0:a:0]asetpts=PTS-STARTPTS,aresample=48000:async=1:first_pts=0,asplit=${n}${names("b")}`,
+    each((i, range) => `[b${i}]atrim=${range},asetpts=PTS-STARTPTS[s${i}]`),
+    `${parts.map((_, i) => `[v${i}][s${i}]`).join("")}concat=n=${n}:v=1:a=1[joined][sound]`,
+    `[joined]${filters(value)}[picture]`,
+  ].join(";");
 }
 export async function runFFmpeg(
   executable: string,

@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Store } from "../../src/main/storage/store";
@@ -104,7 +104,7 @@ it("requires data permission, keeps keys protected, and validates Ollama cue sel
     new AbortController().signal,
     () => {},
   );
-  expect(suggestions[0]).toMatchObject({ start: 1, end: 8, title: "Hook" });
+  expect(suggestions[0]).toMatchObject({ start: 0.85, end: 8.3, title: "Hook" });
   expect(JSON.stringify(ai.status())).not.toContain("private-test-key");
   expect(
     readFileSync(join(store.root, "credentials.json"), "utf8"),
@@ -328,4 +328,50 @@ it("does not forward a saved key to a different restored endpoint", async () => 
     ai.suggest(cues, 10, new AbortController().signal, () => {}),
   ).rejects.toThrow("AI request failed");
   expect(calls).toBe(0);
+});
+
+it("asks for word times, reads them from either place, and falls back when a server refuses", async () => {
+  const asked: string[][] = [];
+  let reply: unknown = {};
+  let refuse = false;
+  const { store, ai } = setup(async (_url, init) => {
+    const wanted = (init.body as FormData).getAll("timestamp_granularities[]").map(String);
+    asked.push(wanted);
+    return refuse && wanted.includes("word") ? new Response("no", { status: 400 }) : Response.json(reply);
+  });
+  ai.save({ config: { purpose: "speech", kind: "compatible", baseURL: "http://localhost:8080/v1", model: "m", allowed: true }, apiKey: "" });
+  const file = join(store.root, "audio.wav");
+  writeFileSync(file, "audio");
+  const run = () => ai.transcribe(file, 600, new AbortController().signal);
+  const segments = [{ start: 0, end: 2, text: "Hi there" }];
+  reply = { segments, words: [{ word: " there", start: 1, end: 2 }, { word: "Hi", start: 0, end: 1 }, { word: "bad", start: -1, end: 0 }] };
+  expect(await run()).toEqual({ cues: [{ start: 600, end: 602, text: "Hi there" }], words: [[600, 601, "Hi"], [601, 602, "there"]] });
+  reply = { segments: [{ ...segments[0], words: [{ word: "Hi", start: 0, end: 1 }] }] };
+  expect((await run()).words).toEqual([[600, 601, "Hi"]]);
+  refuse = true;
+  reply = { segments };
+  expect((await run()).words).toEqual([]);
+  expect(asked.slice(-2)).toEqual([["segment", "word"], ["segment"]]);
+});
+it("speaks to Claude directly, and retries once without JSON mode when a server refuses it", async () => {
+  const sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
+  const { ai } = setup(async (url, init) => {
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    sent.push({ url, headers: new Headers(init.headers), body });
+    if (url.endsWith("/messages")) return Response.json({ content: [{ type: "text", text: '```json\n{"reply":"Thanks!"}\n```' }] });
+    return body.response_format ? new Response("json_schema only", { status: 400 })
+      : Response.json({ choices: [{ message: { content: '{"reply":"Local"}' } }] });
+  });
+  const context = { videoTitle: "T", comment: "Nice", replies: [], instructions: "" } as unknown as Parameters<typeof ai.draftReply>[0];
+  const save = (kind: "anthropic" | "compatible", baseURL: string, apiKey: string) =>
+    ai.save({ config: { purpose: "replies", kind, baseURL, model: "m", allowed: true }, apiKey });
+  save("anthropic", "https://api.anthropic.com/v1", "private");
+  expect(await ai.draftReply(context, new AbortController().signal)).toBe("Thanks!");
+  expect(sent[0]!.url).toBe("https://api.anthropic.com/v1/messages");
+  expect(sent[0]!.headers.get("x-api-key")).toBe("private");
+  expect(sent[0]!.headers.get("authorization")).toBeNull();
+  expect(sent[0]!.body).toMatchObject({ model: "m", messages: [{ role: "user" }] });
+  save("compatible", "http://localhost:1234/v1", "");
+  expect(await ai.draftReply(context, new AbortController().signal)).toBe("Local");
+  expect(sent).toHaveLength(3);
 });

@@ -8,6 +8,7 @@ import {
 } from "../../shared/shorts";
 import { CoreError } from "../../shared/contracts";
 import { Shorts } from "./service";
+import { findLocalAi } from "./local-ai";
 import { mediaSourceURL } from "../../../scripts/media-distribution.mjs";
 type Register = (
   name: string,
@@ -16,6 +17,8 @@ type Register = (
 ) => void;
 export function registerShorts(
   handle: Register,
+  /** For work that must not hold up the creator's other actions. */
+  immediate: Register,
   shorts: Shorts,
   window: () => BrowserWindow,
 ) {
@@ -73,10 +76,12 @@ export function registerShorts(
   handle("shortsTestAI", purpose, (input) =>
     shorts.ai.test(purpose.parse(input).purpose),
   );
+  immediate("shortsFindLocalAI", z.undefined(), () => findLocalAi());
   handle("shortsTranscribe", z.undefined(), () => shorts.transcribe());
   handle("shortsSuggest", z.undefined(), () => shorts.suggest());
   handle("shortsUpdateCue", updateCueInput, (input) => shorts.updateCue(input));
   handle("shortsSaveDraft", clip, (input) => shorts.saveDraft(input));
+  handle("shortsSnapClip", clip, (input) => shorts.snapClip(input));
   handle("shortsCancel", z.undefined(), () => shorts.cancel());
   handle("shortsExport", clip, async (input) => {
     const value = clip.parse(input);

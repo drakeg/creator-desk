@@ -1572,6 +1572,20 @@ test("creates an AI-suggested vertical Short with real local media processing", 
   });
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
+  await page.getByText(/^Clip suggestions ·/).click();
+  const clipsAI = page.locator(".ai-provider", { hasText: "Clip suggestions" });
+  await expect(clipsAI.getByText("1 installed model found.")).toBeVisible();
+  await expect(clipsAI.locator('optgroup[label="Installed models"] option')).toHaveText("fixture-local · Ollama");
+  await expect(clipsAI.locator("optgroup").first()).toHaveAttribute("label", "Installed models");
+  await clipsAI.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/ai-provider.png" });
+  await clipsAI.getByRole("combobox", { name: "Provider" }).selectOption({ label: "Claude (Anthropic)" });
+  await expect(clipsAI.getByLabel("Base URL")).toHaveValue("https://api.anthropic.com/v1");
+  await expect(clipsAI.getByText(/runs online, so the data/)).toBeVisible();
+  await clipsAI.getByRole("combobox", { name: "Provider" }).selectOption({ label: "fixture-local · Ollama" });
+  await expect(clipsAI.getByLabel("Model", { exact: true })).toHaveValue("fixture-local");
+  await expect(clipsAI.getByLabel("Base URL")).toHaveValue("http://localhost:11434");
+  await page.getByText(/^Clip suggestions ·/).click();
   await page
     .getByRole("button", { name: "Transcribe audio with selected AI" })
     .click();
@@ -1692,6 +1706,50 @@ test("creates an AI-suggested vertical Short with real local media processing", 
   expect(captions).toContain("00:00:02,250 --> 00:00:03,750");
   expect(captions).not.toContain("A satisfying payoff.");
   await page.screenshot({ path: "test-results/shorts-studio.png" });
+  // A clip with a silent middle: the pause goes, and the words stay with the sound.
+  const paused = join(data, "paused.mp4");
+  const tight = join(data, "tight-short.mp4");
+  execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30",
+    "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=16000",
+    "-t", "6", "-af", "volume=0:enable='between(t,2,4)'",
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", paused]);
+  await choose(paused);
+  await page.getByRole("button", { name: "Replace video (resets draft)" }).click();
+  await expect(page.getByText(/paused\.mp4/).first()).toBeVisible();
+  const pausedCaptions = join(data, "paused.srt");
+  writeFileSync(pausedCaptions, "1\n00:00:00,200 --> 00:00:02,000\nBefore the pause.\n\n2\n00:00:04,000 --> 00:00:05,800\nAfter it ends.\n");
+  await choose(pausedCaptions);
+  await page.getByRole("button", { name: "Import SRT / VTT", exact: true }).click();
+  await expect(page.getByText(/2 timed cues/)).toBeVisible();
+  await page.getByLabel("Start (seconds)", { exact: true }).fill("1");
+  await page.getByRole("button", { name: "Move to whole sentences" }).click();
+  await expect(page.getByLabel("Start (seconds)", { exact: true })).toHaveValue("0.1");
+  await page.getByLabel("Start (seconds)", { exact: true }).fill("0");
+  await page.getByLabel("End (seconds)", { exact: true }).fill("6");
+  await page.getByLabel("Remove pauses from the export").check();
+  await page.getByLabel("Burn captions into video").check();
+  await page.getByLabel("Caption style").selectOption("words");
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
+  }, tight);
+  await page.getByRole("button", { name: "Export vertical MP4" }).click();
+  await expect(page.getByText(/Exported tight-short\.mp4.*Removed 1\.[67] seconds of pauses/)).toBeVisible({ timeout: 45000 });
+  const tightInfo = spawnSync(ffmpeg, ["-hide_banner", "-i", tight], { encoding: "utf8" }).stderr;
+  expect(tightInfo).toMatch(/Duration: 00:00:04\.[23]/);
+  const moved = readdirSync(data).find((name) => name.startsWith("tight-short.mp4.") && name.endsWith(".srt"));
+  expect(readFileSync(join(data, moved!), "utf8")).toMatch(/00:00:02,[23]\d\d --> 00:00:04,[01]\d\d\r?\nAfter it ends\./);
+  await choose(source);
+  await page.getByRole("button", { name: "Replace video (resets draft)" }).click();
+  await expect(page.getByLabel("End (seconds)", { exact: true })).toHaveValue("6");
+  await page.getByLabel("Short title").fill("A strong moment");
+  const restored = join(data, "restored.srt");
+  writeFileSync(restored, "1\n00:00:01,000 --> 00:00:03,000\nAn interesting opening.\n\n2\n00:00:03,250 --> 00:00:04,750\nCorrected payoff, ready to share.\n");
+  await choose(restored);
+  await page.getByRole("button", { name: "Import SRT / VTT", exact: true }).click();
+  await expect(page.getByText(/2 timed cues/)).toBeVisible();
+  await page.getByRole("button", { name: "Save clip draft", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save clip draft", exact: true })).toBeEnabled();
   await app.close();
   await launch();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
@@ -1874,6 +1932,17 @@ test("agent access stays off until allowed, and a key can suggest but not publis
   await page.getByRole("button", { name: "Projects", exact: true }).click();
   await expect(page.getByText("Five hitch myths").first()).toBeVisible();
   await page.getByLabel("Settings", { exact: true }).click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const card = page.getByRole("region", { name: "Since you last looked" });
+  await expect(card.getByText("1 proposal from your agents")).toBeVisible();
+  await expect(card.getByText("Idea from Priya")).toBeVisible();
+  await page.screenshot({ path: "test-results/catch-up.png" });
+  await card.getByRole("button", { name: "Open Projects" }).click();
+  await expect(page.getByText("Five hitch myths").first()).toBeVisible();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await card.getByRole("button", { name: "Mark all as seen" }).click();
+  await expect(card.getByText("You are caught up.")).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await agents.getByRole("button", { name: "Remove key for Priya" }).click();
   await expect(agents.getByRole("list", { name: "Agents with access" })).toHaveCount(0);
   expect((await call("list_ideas", {})).status).toBe(401);

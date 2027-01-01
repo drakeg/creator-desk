@@ -325,6 +325,20 @@ export function ShortsStudio() {
               {(draft.end - draft.start).toFixed(1)} seconds selected. Export
               supports 1–180 seconds.
             </p>
+            {state.cues.length > 0 && <button type="button" className="button secondary" disabled={busy}
+              onClick={() => void perform(async () => {
+                const result = await window.desktop.shorts.snapClip(draft);
+                if (result.ok) setDraft(result.value.draft);
+                return result;
+              })}>Move to whole sentences</button>}
+            <label className="studio-checkbox">
+              <input type="checkbox" checked={draft.removePauses} disabled={busy}
+                onChange={(e) => update({ removePauses: e.target.checked })} />
+              Remove pauses from the export
+            </label>
+            {draft.removePauses && <p className="field-note">Cuts moments with almost no sound that last longer than
+              0.6 seconds, and keeps captions in time. Steady noise, such as an engine, music or wind, is not a pause.
+              The preview still plays them, and your original file is not changed.</p>}
             <label>
               Framing
               <select
@@ -362,6 +376,17 @@ export function ShortsStudio() {
               />
               Burn captions into video (requires FFmpeg subtitle support)
             </label>
+            {draft.captions && <label>
+              Caption style
+              <select value={draft.captionStyle} disabled={busy}
+                onChange={(e) => update({ captionStyle: e.target.value as Clip["captionStyle"] })}>
+                <option value="lines">Whole lines</option>
+                <option value="words">Word by word, highlighted as spoken</option>
+              </select>
+            </label>}
+            {draft.captions && draft.captionStyle === "words" && <p className="field-note">{state.wordTimes
+              ? "Uses the word times from your speech provider. Captions you edited are timed by word length."
+              : "These captions have no time for each word, so the highlight is estimated from word length. Transcribing with a provider that returns word times is more exact."}</p>}
             <p className="field-note">
               Timed captions also export as an SRT sidecar. Review transcript
               accuracy before publishing.
@@ -502,9 +527,9 @@ export function ShortsStudio() {
       <section className="studio-providers">
         <h3>Choose your AI and its access</h3>
         <p>
-          Use local Ollama for transcript analysis, or a compatible hosted/local
-          server. Speech needs a transcription endpoint that returns timed
-          segments. No provider is selected automatically.
+          Models already on this computer are listed first. Online providers need your
+          own key. Speech needs a transcription service that returns timed segments.
+          Nothing is sent until you choose a provider and allow it.
         </p>
         {(["clips", "speech"] as const).map((purpose) => (
           <AIProvider

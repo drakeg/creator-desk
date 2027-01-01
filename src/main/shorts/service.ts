@@ -32,8 +32,11 @@ import {
 import { Store } from "../storage/store";
 import { atomicWrite, openRegularFile } from "../storage/files";
 import { AI } from "./ai";
-import { demuxer, durationFromProbe, filters, runFFmpeg } from "./ffmpeg";
+import { cutFilters, demuxer, durationFromProbe, filters, runFFmpeg } from "./ffmpeg";
 import { parseTranscript, validateCues, srt } from "./transcript";
+import {
+  keptParts, MAX_WORDS, MIN_PAUSE, parseSilences, shiftTime, snapToSentences, wordCaptions, wordsForCues, type WordTime,
+} from "./timing";
 import { managedMediaPath, installMedia } from "./media-setup";
 const sourceSchema = z.object({
   path: z.string().max(4000).refine(isAbsolute),
@@ -47,6 +50,8 @@ const projectSchema = z
   .object({
     source: sourceSchema.nullable(),
     cues: z.array(cue).max(10000),
+    /** Measured word times from the speech provider, in order. Empty for imported captions. */
+    words: z.array(z.tuple([z.number(), z.number(), z.string().max(200)])).max(MAX_WORDS).default([]),
     suggestions: z.array(clip).max(8),
     draft: clip.nullable(),
   })
@@ -81,13 +86,13 @@ export class Shorts {
     if (!project) {
       const path = this.path(id);
       if (existsSync(path)) {
-        if (statSync(path).size > 3 * 1024 * 1024)
+        if (statSync(path).size > 12 * 1024 * 1024)
           throw new CoreError(
             "INVALID_INPUT",
             "Shorts draft exceeds its supported size.",
           );
         project = projectSchema.parse(JSON.parse(readFileSync(path, "utf8")));
-      } else project = { source: null, cues: [], suggestions: [], draft: null };
+      } else project = { source: null, cues: [], words: [], suggestions: [], draft: null };
       this.projects.set(id, project);
     }
     return project;
@@ -180,6 +185,7 @@ export class Shorts {
           }
         : null,
       cues: p.cues,
+      wordTimes: p.words.length > 0,
       suggestions: p.suggestions,
       draft: p.draft,
       job: this.job
@@ -236,6 +242,7 @@ export class Shorts {
         token: randomUUID(),
       },
       cues: [],
+      words: [],
       suggestions: [],
       draft: clip.parse({
         start: 0,
@@ -272,7 +279,7 @@ export class Shorts {
         ),
         source.duration,
       );
-      this.save(this.workspace(), { ...this.project(), cues, suggestions: [] });
+      this.save(this.workspace(), { ...this.project(), cues, words: [], suggestions: [] });
       this.notice = "Transcript imported. Review timing before exporting.";
       return this.state();
     } finally {
@@ -316,6 +323,19 @@ export class Shorts {
     this.notice =
       "Caption saved locally. Generate new AI suggestions when needed.";
     return this.state();
+  }
+  snapClip(input: unknown) {
+    const value = clip.parse(input);
+    const project = this.project();
+    if (!project.cues.length)
+      throw new CoreError("INVALID_INPUT", "Import or generate a timed transcript first.");
+    const edges = snapToSentences(value, wordsForCues(project.cues, project.words).words, this.source().duration);
+    const state = this.saveDraft({ ...value, ...edges });
+    this.error = null;
+    this.notice = edges.start === value.start && edges.end === value.end
+      ? "The clip already starts and ends on whole sentences, or none is close enough."
+      : `Moved to ${edges.start.toFixed(1)}–${edges.end.toFixed(1)}s, so the clip starts and ends on whole sentences.`;
+    return { ...state, error: this.error, notice: this.notice };
   }
   saveDraft(input: unknown) {
     if (this.job)
@@ -384,6 +404,7 @@ export class Shorts {
         p.source!.duration,
         signal,
         progress,
+        p.words,
       );
       if (signal.aborted) return;
       this.source(id);
@@ -400,6 +421,7 @@ export class Shorts {
       mkdirSync(parent, { recursive: true, mode: 0o700 });
       const temp = mkdtempSync(join(parent, "speech-"));
       const cues: z.infer<typeof cue>[] = [];
+      const words: WordTime[] = [];
       try {
         const count = Math.ceil(source.duration / 600);
         for (let i = 0; i < count; i++) {
@@ -434,7 +456,9 @@ export class Shorts {
             ],
             signal,
           );
-          cues.push(...(await this.ai.transcribe(path, i * 600, signal)));
+          const part = await this.ai.transcribe(path, i * 600, signal);
+          cues.push(...part.cues);
+          words.push(...part.words);
           if (
             cues.length > 10000 ||
             cues.reduce((n, c) => n + c.text.length, 0) > 240000
@@ -451,6 +475,7 @@ export class Shorts {
         this.save(id, {
           ...this.project(id),
           cues: validated,
+          words: words.length > MAX_WORDS ? [] : words,
           suggestions: [],
         });
         this.notice =
@@ -471,7 +496,8 @@ export class Shorts {
         "INVALID_INPUT",
         "Choose a separate output file and a clip within the video.",
       );
-    const captions = srt(this.project().cues, value);
+    const { cues, words } = this.project();
+    const captions = srt(cues, value);
     if (value.captions && !captions)
       throw new CoreError(
         "INVALID_INPUT",
@@ -480,7 +506,34 @@ export class Shorts {
     return this.start("Exporting Short", async (_id, signal) => {
       const temp = mkdtempSync(join(dirname(destination), ".creator-export-"));
       try {
-        writeFileSync(join(temp, "captions.srt"), captions, { mode: 0o600 });
+        const length = value.end - value.start;
+        const input = [
+          "-ss", String(value.start), "-protocol_whitelist", "file,pipe", "-f", demuxer(source.path),
+        ];
+        let parts: { start: number; end: number }[] | null = null;
+        if (value.removePauses) {
+          // Measures loudness only. The video itself is not decoded or changed here.
+          const report = await runFFmpeg(this.tool(), [
+            "-hide_banner", "-nostats", "-nostdin", ...input, "-t", String(length), "-i", source.path,
+            "-map", "0:a:0?", "-af", `silencedetect=noise=-35dB:d=${MIN_PAUSE}`, "-f", "null", "-",
+          ], signal, temp, undefined, true);
+          const kept = report.includes("Audio:") ? keptParts(parseSilences(report, length), length) : [];
+          const left = kept.reduce((sum, part) => sum + part.end - part.start, 0);
+          // A clip that is quiet throughout has no pauses to remove.
+          if (left >= 1 && left < length - 0.1) parts = kept;
+        }
+        const finalCaptions = parts ? srt(cues, value, parts) : captions;
+        writeFileSync(join(temp, "captions.srt"), finalCaptions, { mode: 0o600 });
+        if (value.captions && value.captionStyle === "words") {
+          const move = (time: number) => {
+            const at = Math.min(length, Math.max(0, time - value.start));
+            return parts ? shiftTime(at, parts) : at;
+          };
+          const spoken = wordsForCues(cues, words).words
+            .filter(([start, end]) => end > value.start && start < value.end)
+            .map(([start, end, text]): WordTime => [move(start), move(end), text]);
+          writeFileSync(join(temp, "captions.ass"), wordCaptions(spoken), { mode: 0o600 });
+        }
         const video = join(temp, "short.mp4");
         await runFFmpeg(
           this.tool(),
@@ -490,22 +543,11 @@ export class Shorts {
             "error",
             "-nostdin",
             "-y",
-            "-ss",
-            String(value.start),
-            "-protocol_whitelist",
-            "file,pipe",
-            "-f",
-            demuxer(source.path),
-            "-i",
-            source.path,
-            "-t",
-            String(value.end - value.start),
-            "-map",
-            "0:v:0",
-            "-map",
-            "0:a:0?",
-            "-vf",
-            filters(value),
+            ...input,
+            ...(parts
+              ? ["-t", String(length), "-i", source.path, "-filter_complex", cutFilters(value, parts),
+                "-map", "[picture]", "-map", "[sound]"]
+              : ["-i", source.path, "-t", String(length), "-map", "0:v:0", "-map", "0:a:0?", "-vf", filters(value)]),
             "-r",
             "30",
             "-c:v",
@@ -531,12 +573,15 @@ export class Shorts {
         if (!statSync(video).size) throw new Error("Empty output");
         this.source(_id);
         renameSync(video, destination);
-        if (captions)
+        if (finalCaptions)
           renameSync(
             join(temp, "captions.srt"),
             `${destination}.${randomUUID().slice(0, 8)}.srt`,
           );
-        this.notice = `Exported ${basename(destination)}${captions ? " with a uniquely named SRT sidecar" : ""}.`;
+        const removed = parts ? length - parts.reduce((sum, part) => sum + part.end - part.start, 0) : 0;
+        this.notice = `Exported ${basename(destination)}${finalCaptions ? " with a uniquely named SRT sidecar" : ""}.${
+          parts ? ` Removed ${removed.toFixed(1)} seconds of pauses, so it lasts ${(length - removed).toFixed(1)} seconds.`
+            : value.removePauses ? " No pauses were long and quiet enough to remove." : ""}`;
       } finally {
         rmSync(temp, { recursive: true, force: true });
       }

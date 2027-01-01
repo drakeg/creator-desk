@@ -1,5 +1,6 @@
 import { CoreError } from "../../shared/contracts";
 import { cue, type Cue, type Clip } from "../../shared/shorts";
+import { clipCues } from "./timing";
 export function validateCues(input: unknown, duration: number): Cue[] {
   if (!Array.isArray(input) || !input.length || input.length > 10000)
     throw new CoreError(
@@ -64,16 +65,15 @@ export function parseTranscript(text: string, duration: number): Cue[] {
   }
   return validateCues(result, duration);
 }
-export function srt(cues: Cue[], clip: Pick<Clip, "start" | "end">): string {
+export function srt(cues: Cue[], clip: Pick<Clip, "start" | "end">, parts: { start: number; end: number }[] | null = null): string {
   const stamp = (n: number) => {
     const ms = Math.round(n * 1000);
     return `${String(Math.floor(ms / 3600000)).padStart(2, "0")}:${String(Math.floor(ms / 60000) % 60).padStart(2, "0")}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")},${String(ms % 1000).padStart(3, "0")}`;
   };
-  return cues
-    .filter((c) => c.end > clip.start && c.start < clip.end)
+  return clipCues(cues, clip, parts)
     .map(
       (c, i) =>
-        `${i + 1}\n${stamp(Math.max(0, c.start - clip.start))} --> ${stamp(Math.min(clip.end, c.end) - clip.start)}\n${c.text
+        `${i + 1}\n${stamp(c.start)} --> ${stamp(c.end)}\n${c.text
           .replace(/[<>{}\\]/g, "")
           .replace(/\r/g, "")
           .replace(/\n(?:[ \t]*\n)+/g, "\n")}\n`,

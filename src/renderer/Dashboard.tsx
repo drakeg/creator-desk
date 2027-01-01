@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChannelHistory, YouTubeState } from "../shared/youtube";
+import { CatchUp } from "./CatchUp";
+import type { Destination } from "./navigation";
 import { Reach } from "./Reach";
 import { Retention } from "./Retention";
 import { Audience } from "./Audience";
@@ -10,7 +12,7 @@ const number = (n: number | null, digits = 0) =>
   n === null
     ? "Unavailable"
     : n.toLocaleString(undefined, { maximumFractionDigits: digits });
-export function Dashboard({ openSettings }: { openSettings: () => void }) {
+export function Dashboard({ openSettings, open }: { openSettings: () => void; open: (page: Destination) => void }) {
   const [connection, setConnection] = useState<YouTubeState | null>(null);
   const [history, setHistory] = useState<ChannelHistory | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -229,6 +231,7 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
         </>
       ) : (
         <>
+          <CatchUp open={open} />
           <section className="channel-sync" aria-label="Channel history">
             <div className="setting-row">
               <div>

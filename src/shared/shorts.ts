@@ -17,6 +17,9 @@ export const updateCueInput = z
   })
   .strict();
 export type UpdateCueInput = z.infer<typeof updateCueInput>;
+export const MAX_CLIP_SECONDS = 180;
+export const validCutLength = ({ start, end }: { start: number; end: number }) =>
+  end - start >= 1 && end - start <= MAX_CLIP_SECONDS;
 export const clip = z
   .object({
     start: z.number().finite().nonnegative(),
@@ -26,10 +29,13 @@ export const clip = z
     focus: z.number().min(0).max(1).default(0.5),
     fit: z.enum(["crop", "fit", "blur"]).default("crop"),
     captions: z.boolean().default(false),
+    /** "words" shows a few words at a time and colours the one being said. */
+    captionStyle: z.enum(["lines", "words"]).default("lines"),
+    removePauses: z.boolean().default(false),
   })
   .strict()
   .refine(
-    (v) => v.end > v.start && v.end - v.start <= 180,
+    (v) => v.end > v.start && v.end - v.start <= MAX_CLIP_SECONDS,
     "Choose a clip lasting 1–180 seconds.",
   )
   .refine((v) => v.end - v.start >= 1, "Choose at least one second.");
@@ -59,7 +65,7 @@ export const endpoint = z
 export const aiConfig = z
   .object({
     purpose: aiPurpose,
-    kind: z.enum(["ollama", "compatible"]),
+    kind: z.enum(["ollama", "compatible", "anthropic"]),
     baseURL: endpoint,
     model: z
       .string()
@@ -86,6 +92,8 @@ export interface AiStatus {
 export interface ShortsState {
   source: { name: string; duration: number; url: string } | null;
   cues: Cue[];
+  /** Whether the speech provider returned a time for each word. Otherwise word times are estimated. */
+  wordTimes: boolean;
   suggestions: Clip[];
   draft: Clip | null;
   job: { type: string; progress: number } | null;
@@ -114,8 +122,12 @@ export interface ShortsAPI {
   testAI(input: {
     purpose: AiPurpose;
   }): Promise<import("./contracts").Result<string[]>>;
+  /** Looks for AI apps and models already on this computer. */
+  findLocalAI(): Promise<import("./contracts").Result<import("./ai-providers").LocalAi[]>>;
   transcribe(): Promise<import("./contracts").Result<ShortsState>>;
   suggest(): Promise<import("./contracts").Result<ShortsState>>;
+  /** Moves a clip's edges to whole sentences and saves it as the draft. */
+  snapClip(input: Clip): Promise<import("./contracts").Result<ShortsState>>;
   saveDraft(input: Clip): Promise<import("./contracts").Result<ShortsState>>;
   exportClip(input: Clip): Promise<import("./contracts").Result<ShortsState>>;
   cancel(): Promise<import("./contracts").Result<ShortsState>>;

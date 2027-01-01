@@ -47,6 +47,10 @@ export class DraftVersions {
       .filter(version => version.channelId === channelId)
       .sort((a, b) => a.savedAt.localeCompare(b.savedAt) || a.id.localeCompare(b.id));
   }
+  /** Every saved version for a channel, whichever video it belongs to. */
+  all(channelId: string): DraftVersion[] {
+    return read(this.store.db, this.prefix()).map(item => item.version).filter(version => version.channelId === channelId);
+  }
   save({ videoId, channelId, name, draft }: SaveDraftVersionInput): DraftVersion[] {
     return this.store.transaction(() => {
       const saved = read(this.store.db, this.prefix(videoId)).map(item => item.version);
