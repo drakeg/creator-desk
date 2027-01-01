@@ -1,3 +1,37 @@
+Creator Desk 0.21.0 — What viewers ask for, chapters, competitor alerts and agent access
+
+See what your viewers keep asking, add chapters from a transcript, hear about changes on the channels you watch, and let your own AI agents leave suggestions.
+
+New: What viewers ask for (Comments)
+- Questions, requests and problems in your saved comments, and topics raised by at least three viewers. Each links to its comment or starts an idea.
+- It uses English word rules on your computer, not AI.
+
+New: Chapters (Optimize)
+- Draft chapters from an SRT or VTT file, using the longest pauses or your own AI provider. Every time comes from the file.
+- YouTube's chapter rules are checked. The list goes into your local description draft, and nothing is published until you approve it.
+
+New: Competitor alerts
+- Views per hour between checks, and a list of new uploads, breakouts, videos speeding up, and title or thumbnail changes, kept for 30 days.
+- Optional checks every 6, 12 or 24 hours while the app is open, with a desktop notification. The daily limit is now 80 checks, and 15 are kept for you.
+
+New: AI agents (Settings)
+- Let Paperclip or another AI agent on this computer read your saved channel data and leave draft versions and ideas. It is off until you turn it on, with one key per agent and an activity list.
+- Agents cannot publish, reply, delete or change settings. See docs/AGENT-ACCESS.md.
+
+New: Shorts
+- Show the whole picture over a blurred background.
+
+Permissions
+- No new Google permission. Scheduled competitor checks use YouTube quota only if you turn them on. Agents share up to 100 YouTube lookups a day.
+
+Before you upgrade
+- Back up your workspace. There is no database migration. Agent keys are not part of backups.
+- macOS packages are ad hoc signed and not notarized. Windows builds are unsigned.
+
+Not yet verified
+- Tested with synthetic data, not a live Google account, a real AI model or a real Paperclip agent.
+
+---
 Creator Desk 0.20.0 — What is working, and what changed
 
 See which of your videos to look at first, what happened after you changed one, and how a new version compares before you approve it.

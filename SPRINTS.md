@@ -23,7 +23,13 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
-## Channel insight and agent access increment (in review, after v0.20.0)
+## Release checkpoint — v0.21.0 (in progress)
+
+- **Scope:** Minor release with comment insights, chapters, competitor alerts, agent access and the blurred Shorts background ([#192](https://github.com/drakeg/creator-desk/pull/192)).
+- **Gate:** all four native builds, then all seven downloads checked against `SHA256SUMS.txt`.
+- **Open verification:** a real channel, a real AI model and a real Paperclip agent.
+
+## Channel insight and agent access increment (merged in [#192](https://github.com/drakeg/creator-desk/pull/192), for v0.21.0)
 
 - **What viewers ask for:** questions, requests and problems in saved comments, and topics raised by at least three viewers, each linked to its comments. Word rules on the computer, no AI.
 - **Chapters:** drafts from an SRT or VTT file, from the longest pauses or the creator's own AI provider. Times come only from the file, and the list goes into the local description draft.
