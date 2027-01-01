@@ -23,7 +23,13 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
-## Video suggestions increment (in review, after v0.18.0)
+## Release checkpoint — v0.19.0 (in preparation, January 1, 2027)
+
+- **Scope:** Minor release with title, description and tag suggestions and the channel check ([#188](https://github.com/drakeg/creator-desk/pull/188)).
+- **Gate:** Published only after all four native builds pass on `main` and the seven downloads match `SHA256SUMS.txt`.
+- **Open verification:** Suggestions on a real channel with a real AI model. Issues [#45](https://github.com/drakeg/creator-desk/issues/45), [#46](https://github.com/drakeg/creator-desk/issues/46) and [#47](https://github.com/drakeg/creator-desk/issues/47) stay open until the owner confirms them.
+
+## Video suggestions increment (merged in [#188](https://github.com/drakeg/creator-desk/pull/188), for v0.19.0)
 
 - **Titles, descriptions and tags ([#47](https://github.com/drakeg/creator-desk/issues/47), [#46](https://github.com/drakeg/creator-desk/issues/46), [#45](https://github.com/drakeg/creator-desk/issues/45)):** optional suggestions from the creator's own AI provider, grounded in current metadata and a transcript the creator adds. Invented links, times and promotions are left out, and unsupported numbers are marked for checking.
 - **Channel check:** up to 500 uploads for empty or short descriptions, creator-defined sections and tags to review. Any flagged video opens in the editor.
