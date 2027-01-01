@@ -455,6 +455,10 @@ export class YouTube {
     return {
       ownChannelId: snapshot.id,
       assertCurrent,
+      thumbnail: async (videoId) => {
+        const image = await this.thumbnailBytes(videoId);
+        return image && this.fingerprint(image);
+      },
       get: (resource, params) => googleJSON(
         `https://www.googleapis.com/youtube/v3/${resource}?${new URLSearchParams(params)}`,
         { headers: { Authorization: `Bearer ${token}` } }, this.transport,
@@ -527,6 +531,18 @@ export class YouTube {
           .parse(this.store.setting(quotaKey, { date: today, count: 20 })).count,
       ));
   }
+  /** Turns a JPEG into a short fingerprint. Set by the app, which has an image decoder. */
+  fingerprint: (image: Buffer) => string | null = () => null;
+  /** Public thumbnails come from one fixed address and cost no API quota. */
+  private async thumbnailBytes(videoId: string): Promise<Buffer | null> {
+    const response = await this.transport(
+      `https://i.ytimg.com/vi/${optimizationRequest.parse({ videoId }).videoId}/mqdefault.jpg`,
+      { redirect: "error", signal: AbortSignal.timeout(8000) },
+    );
+    if (!response.ok || !response.headers.get("content-type")?.startsWith("image/jpeg")) return null;
+    const raw = Buffer.from(await response.arrayBuffer());
+    return raw.length && raw.length <= 180000 && raw[0] === 0xff && raw[1] === 0xd8 ? raw : null;
+  }
   /** A fixed-origin, size-bounded thumbnail bridge keeps remote images out of the renderer.
    * Only the authenticated channel's cached uploads are eligible.
    */
@@ -541,18 +557,11 @@ export class YouTube {
         !history.uploads?.rows.some(row => row.id === videoId))
       throw new CoreError("INVALID_INPUT", "This is not one of your channel's synced uploads.");
     try {
-      const response = await this.transport(
-        `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
-        { redirect: "error", signal: AbortSignal.timeout(8000) },
-      );
-      if (!response.ok || !response.headers.get("content-type")?.startsWith("image/jpeg"))
-        return null;
-      const raw = new Uint8Array(await response.arrayBuffer());
-      if (!raw.length || raw.length > 180000 || raw[0] !== 0xff || raw[1] !== 0xd8)
-        return null;
+      const raw = await this.thumbnailBytes(videoId);
+      if (!raw) return null;
       if (this.workspace() !== workspace || this.state().snapshot?.id !== connection.snapshot.id)
         throw new CoreError("CANCELLED", "Channel changed while loading the thumbnail.");
-      return `data:image/jpeg;base64,${Buffer.from(raw).toString("base64")}`;
+      return `data:image/jpeg;base64,${raw.toString("base64")}`;
     } catch (error) {
       if (error instanceof CoreError) throw error;
       return null; // Keep the feed functional when thumbnail CDN is unavailable.

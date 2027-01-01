@@ -81,7 +81,15 @@ export interface DesktopCore {
   optimizeVideo(input: { videoId: string }): Promise<Result<import("./optimization").OptimizationResult>>;
   suggestMetadata(input: import("./suggestions").SuggestInput): Promise<Result<import("./suggestions").Suggestions>>;
   cancelSuggestions(): Promise<Result<null>>;
-  chooseVideoTranscript(): Promise<Result<{ name: string; text: string } | null>>;
+  suggestChapters(input: import("./chapters").SuggestChaptersInput): Promise<Result<import("./chapters").ChapterSuggestion[]>>;
+  markCompetitorEventsSeen(): Promise<Result<import("./competitors").CompetitorList>>;
+  getCompetitorChecks(): Promise<Result<import("./competitors").CompetitorCheckState>>;
+  setCompetitorChecks(input: import("./competitors").SetCompetitorChecksInput): Promise<Result<import("./competitors").CompetitorCheckState>>;
+  getAgentAccess(): Promise<Result<import("./agents").AgentAccessState>>;
+  setAgentAccess(input: { enabled: boolean }): Promise<Result<import("./agents").AgentAccessState>>;
+  createAgentKey(input: import("./agents").CreateAgentKeyInput): Promise<Result<import("./agents").CreatedAgentKey>>;
+  removeAgentKey(input: { id: string }): Promise<Result<import("./agents").AgentAccessState>>;
+  chooseVideoTranscript(): Promise<Result<{ name: string; text: string; cues: import("./shorts").Cue[] } | null>>;
   reviewChannelMetadata(input: import("./suggestions").ReviewChannelInput): Promise<Result<import("./suggestions").ChannelReview>>;
   getDescriptionRules(): Promise<Result<import("./optimization").DescriptionRules>>;
   saveDescriptionRules(input: import("./optimization").DescriptionRules): Promise<Result<import("./optimization").DescriptionRules>>;

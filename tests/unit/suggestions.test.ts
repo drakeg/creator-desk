@@ -76,7 +76,7 @@ function setup() {
     const { context } = await youtube.suggestionContext({ kind, original, instructions: "For beginners", transcript });
     return ai.suggestMetadata(ids[0]!, kind, context, new AbortController().signal);
   };
-  return { store, workspace, youtube, videos, requests, sent, answer, configure, ask };
+  return { store, workspace, youtube, videos, requests, sent, answer, configure, ask, ai };
 }
 
 describe("grounding", () => {
@@ -239,5 +239,36 @@ describe("channel review and records", () => {
     expect(youtube.metadataChanges()).toEqual([]);
     store.select({ id: workspace });
     expect(youtube.metadataChanges()).toHaveLength(1);
+  });
+});
+
+describe("chapters from AI", () => {
+  const cues = Array.from({ length: 60 }, (_, i) => ({ start: i * 5, end: i * 5 + 5, text: `Passage ${i} about the battery` }));
+  const input = { videoId: ids[0]!, title: "Battery tour", cues };
+  const signal = new AbortController().signal;
+  it("takes every time from the transcript and drops what it cannot support", async () => {
+    const { ai, answer, configure, sent } = setup();
+    configure(true);
+    answer.value = JSON.stringify({ chapters: [
+      { id: 8, title: "Wiring the battery" }, { id: 2, title: "Meet the battery" }, { id: 3, title: "See https://invented.example.com" },
+      { id: 999, title: "Not a passage" }, { id: 14, title: "The 9 mistakes" },
+    ] });
+    const chapters = await ai.suggestChapters(input, signal);
+    expect(chapters.map(item => item.title)).toEqual(["Meet the battery", "Wiring the battery", "The 9 mistakes"]);
+    expect(chapters[0]!.start).toBe(0);
+    expect(chapters.slice(1).every(item => cues.some(other => other.start === item.start))).toBe(true);
+    expect(String(sent[0]!.init.body)).not.toContain(ids[0]);
+    expect(String(sent[0]!.init.body).length).toBeLessThan(6000);
+  });
+  it("needs permission and explains an unusable answer", async () => {
+    const { ai, answer, configure, sent } = setup();
+    configure(false);
+    await expect(ai.suggestChapters(input, signal)).rejects.toThrow(/Allow this provider/);
+    expect(sent).toEqual([]);
+    configure(true);
+    for (const value of ["no", "{}", JSON.stringify({ chapters: [{ id: 0, title: "Only one" }] })]) {
+      answer.value = value;
+      await expect(ai.suggestChapters(input, signal)).rejects.toThrow(/start from the pauses/);
+    }
   });
 });

@@ -2149,3 +2149,33 @@ dialog {
 .thumbnail-small { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; margin: 10px 0; align-items: start; }
 .thumbnail-small .thumbnail-title { font-size: 12px; }
 .optimize-feed-advice .thumbnail-issue { font-size: 13px; padding-left: 8px; border-left: 3px solid currentColor; }
+
+.comment-insights, .chapter-editor { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin: 18px 0; }
+.comment-insights summary, .chapter-editor summary { cursor: pointer; font-weight: 600; }
+.comment-insights h3 { margin: 18px 0 10px; font-size: 14px; }
+.comment-insights [aria-pressed="true"] { border-color: var(--ink); font-weight: 700; }
+.topic-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.topic-chip {
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer;
+}
+.topic-chip small { color: var(--muted); font-weight: 400; }
+.chapter-list { list-style: none; padding: 0; margin: 14px 0; }
+.chapter-list li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.chapter-list li > span { padding-top: 9px; font-variant-numeric: tabular-nums; }
+.chapter-list input { width: 100%; }
+.chapter-list p { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.chapter-editor pre { white-space: pre-wrap; font: inherit; }
+.agent-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0; }
+.agent-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.agent-key { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin: 16px 0; }
+.agent-key code { display: block; overflow-wrap: anywhere; margin: 10px 0; user-select: all; }
+.agent-activity { max-height: 320px; overflow: auto; margin-top: 12px; }
+.agent-activity table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.agent-activity th, .agent-activity td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.suggestion-list li > .youtube-actions { flex: 0 0 auto; width: auto; margin: 0; flex-wrap: nowrap; }
+.suggestion-list li > .youtube-actions .button { width: auto; flex: 0 0 auto; }
+.agent-form select {
+  color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 8px; padding: 10px; font: inherit;
+}

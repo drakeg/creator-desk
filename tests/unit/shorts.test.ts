@@ -55,6 +55,9 @@ it("restricts cleartext endpoints and generates numeric-only framing filters", (
   expect(
     filters(clip.parse({ start: 1, end: 5, title: "Safe", focus: 0.25 })),
   ).toContain("(iw-ow)*0.25");
+  // The blurred copy fills the frame, and captions are still drawn on the finished picture.
+  expect(filters(clip.parse({ start: 1, end: 5, title: "Safe", fit: "blur", captions: true })))
+    .toMatch(/^split.*gblur.*overlay=.*,setsar=1,subtitles=/);
   expect(durationFromProbe("Duration: 01:02:03.50 Video: h264")).toBe(3723.5);
 });
 it("requires data permission, keeps keys protected, and validates Ollama cue selections", async () => {

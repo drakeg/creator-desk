@@ -1,4 +1,5 @@
 import { YouTubeConnection } from "./YouTubeConnection";
+import { AgentAccess } from "./AgentAccess";
 import { useState } from "react";
 import {
   ArrowDownToLine,
@@ -195,6 +196,7 @@ export function Settings({
       {workspace && (
         <YouTubeConnection settings openDashboard={openDashboard} />
       )}
+      {workspace && <AgentAccess channel={workspace.name} />}
       <div className="privacy-note">
         <ShieldCheck size={20} />
         <p>

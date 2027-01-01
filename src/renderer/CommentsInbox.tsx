@@ -8,6 +8,7 @@ import { ownedShortsUploads } from "../shared/owned-shorts";
 import type { CommentCheckState, PostReplyResult, ReplyRecord } from "../shared/comment-replies";
 import type { ShortsState } from "../shared/shorts";
 import type { YouTubeState } from "../shared/youtube";
+import { CommentInsights } from "./CommentInsights";
 import { CommentReply } from "./CommentReply";
 import { CommentCheckControl, ReplySettings } from "./CommentSettings";
 
@@ -195,6 +196,9 @@ export function CommentsInbox() {
         "Could not start Google authorization.")}
       perform={operation => run("provider", operation, state => setProviders(state.providers),
         "The AI provider could not be changed.")}/>
+    {items.length > 0 && <CommentInsights items={items} titles={titles} disabled={!!busy}
+      onOpen={id => void run("open", () => window.desktop.openComment({ id }), () => {},
+        "Could not open this comment on YouTube.")}/>}
     <div className="desk-filters">
       <label>Show
         <select value={filter} onChange={e => choose(setFilter)(e.target.value as InboxFilter)}>

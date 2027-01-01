@@ -10,7 +10,7 @@ Downloads come directly from [Jellyfin's upstream release](https://github.com/je
 
 Choose MP4/MOV/M4V or WebM, up to six hours / 20 GB. One source draft is retained per workspace. Replacing the source resets that draft and transcript. Originals remain at their selected locations and are never modified; moving or changing a source requires selecting it again.
 
-Trim 1–180 seconds. Fill crops to a vertical frame with a horizontal focus control; Fit preserves the entire picture with black padding. Preview uses the source codec and framing; unsupported playback codecs may still export through FFmpeg. Export produces 720×1280, 30 fps H.264/AAC MP4. Optional burned captions require subtitle support; timed captions also produce a uniquely named SRT sidecar so an existing adjacent subtitle file is never silently overwritten. Review exported captions before publishing.
+Trim 1–180 seconds. Fill crops to a vertical frame with a horizontal focus control; Whole video keeps the entire picture, over a blurred copy of itself or with black bars. The preview shows black bars for both. Preview uses the source codec and framing; unsupported playback codecs may still export through FFmpeg. Export produces 720×1280, 30 fps H.264/AAC MP4. Optional burned captions require subtitle support; timed captions also produce a uniquely named SRT sidecar so an existing adjacent subtitle file is never silently overwritten. Review exported captions before publishing.
 
 ## Find moments and correct captions
 
