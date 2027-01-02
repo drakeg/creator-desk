@@ -1,9 +1,23 @@
 import { useState } from "react";
 import type { ResearchResults } from "../shared/research";
+import { SEARCHES_PER_DAY } from "../shared/research";
 import { useIdeaCapture } from "./IdeaEditor";
+import { Keywords } from "./Keywords";
+
+export function Research({ start = "topics" }: { start?: "topics" | "keywords" }) {
+  const [tab, setTab] = useState(start);
+  return <>
+    <div className="channel-tabs" role="group" aria-label="Research tools">
+      {([["topics", "Topics"], ["keywords", "Keywords"]] as const).map(([value, label]) => <button type="button" key={value}
+        className={`button ${tab === value ? "primary" : "secondary"}`} aria-pressed={tab === value}
+        onClick={() => setTab(value)}>{label}</button>)}
+    </div>
+    {tab === "topics" ? <TopicResearch /> : <Keywords />}
+  </>;
+}
 
 /** Live public video metadata for idea research; never a source picker for Shorts. */
-export function Research() {
+function TopicResearch() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ResearchResults | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,7 +76,7 @@ export function Research() {
       </form>
       <p className="field-note">
         Requires a connected YouTube channel. Searches are user-triggered, capped at 10 results
-        and 20 searches per workspace per UTC day to limit API usage. YouTube search ranking is
+        and {SEARCHES_PER_DAY} searches per channel per UTC day, shared with keyword checks. YouTube search ranking is
         not a measure of demand; exact keyword search volume and competition scores are not
         available from this API. Public video results are for research, not Shorts creation.
       </p>

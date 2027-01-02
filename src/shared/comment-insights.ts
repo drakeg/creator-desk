@@ -50,10 +50,10 @@ const STOP = new Set(("the and for with from that this your you are was our into
   "show showing share sharing keep look looking looks look's time year years day days people something anything " +
   "tell use used using put say said take work works worked working best better big little long bit few two three").split(" "));
 /** Treats simple plurals as the same word. */
-const stem = (word: string) => word.length > 4 && /[^s]s$/.test(word) ? word.slice(0, -1) : word;
-const words = (text: string) => (clean(text).toLocaleLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) ?? [])
+export const stem = (word: string) => word.length > 4 && /[^s]s$/.test(word) ? word.slice(0, -1) : word;
+export const words = (text: string) => (clean(text).toLocaleLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) ?? [])
   .map(word => word.replace(/'s$/, ""));
-const useful = (word: string) => word.length >= 3 && !STOP.has(word) && !/^\d+$/.test(word);
+export const useful = (word: string) => word.length >= 3 && !STOP.has(word) && !/^\d+$/.test(word);
 
 /** Questions, requests and problems in saved comments, and the topics several viewers raise. */
 export function commentInsights(items: readonly InboxItem[], titles: readonly string[]): CommentInsights {

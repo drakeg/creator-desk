@@ -83,14 +83,7 @@ export type SetCompetitorChecksInput = z.infer<typeof setCompetitorChecksInput>;
 export const competitorCheckSetting = z.object({
   workspaceId: z.uuid(), hours: z.literal(CHECK_HOURS),
 }).strict();
-export interface CompetitorCheckState {
-  hours: SetCompetitorChecksInput["hours"];
-  checking: boolean;
-  /** Stopped until the creator acts, for example when Google access was revoked. */
-  paused: boolean;
-  nextAt: string | null;
-  error: string | null;
-}
+export type CompetitorCheckState = import("../main/youtube/scheduled-checks").CheckState<(typeof CHECK_HOURS)[number]>;
 
 const MINUTE = 60_000;
 /** Closer readings than this mostly measure rounding, not speed. */

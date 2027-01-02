@@ -100,7 +100,7 @@ const videoPage = z.object({
 /** An authorized, workspace-bound reader for public YouTube Data API resources. */
 export interface PublicReader {
   ownChannelId: string;
-  get(resource: "channels" | "playlistItems" | "videos", params: Record<string, string>): Promise<unknown>;
+  get(resource: "channels" | "playlistItems" | "videos" | "search", params: Record<string, string>): Promise<unknown>;
   /** Fingerprint of a video's current thumbnail. Costs no API quota; null when unavailable. */
   thumbnail?(videoId: string): Promise<string | null>;
   /** Throws when the selected channel or connection changed during the request. */

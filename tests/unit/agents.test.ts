@@ -25,10 +25,13 @@ async function setup() {
   const video = { videoId: VIDEO, channelId: CHANNEL, title: "Old title", description: "See https://example.com/gear",
     tags: ["rv"], fetchedAt: "2027-01-01T00:00:00.000Z" };
   const context = {
-    store, useYouTube: () => access.useYouTube(),
+    store, keywords: () => ({ list: () => ({ keywords: [], searchesRemainingToday: 1 }) }), useYouTube: () => access.useYouTube(),
     competitors: () => ({ list: () => ({ channels: [], rates: {}, events: [], checksRemainingToday: 1 }) }),
     youtube: {
       state: () => ({ connected: true, snapshot: { id: CHANNEL, title: "RV channel" } }),
+      latestAudit: () => ({ fetchedAt: "2027-01-01T00:00:00.000Z", query: { channelId: CHANNEL, startDate: "2026-12-01", endDate: "2026-12-28" },
+        data: { total: null, sources: [["YT_SEARCH", 5, 1]], terms: [["hitch height", 9, 1]], videos: [[VIDEO, 400, 10, 3, 1]], partial: false,
+          previous: { startDate: "2026-11-03", endDate: "2026-11-30", total: null, sources: [] } } }),
       history: () => null, evidence: () => ({ reach: null, curves: 0, videos: [] }),
       commentsInbox: () => ({ channelId: CHANNEL, fetchedAt: "2027-01-01T00:00:00.000Z", complete: true, items: [{
         id: "t1", commentId: "c1", videoId: VIDEO, author: "Private Person", text: "Which hitch is that?",
@@ -52,6 +55,15 @@ async function setup() {
   };
   return { store, access, clock, server, make, call, workspace };
 }
+
+it("reads the saved audit and keywords without contacting YouTube", async () => {
+  const { make, call } = await setup();
+  const key = make("Priya", "read");
+  const read = async (name: string) => JSON.stringify((await call(`/v1/tools/${name}`, key, {})).body);
+  expect(await read("channel_audit")).toContain("YouTube search");
+  expect(await read("keyword_ideas")).toContain("hitch height");
+  expect(await read("keyword_ranks")).not.toContain("error");
+});
 
 describe("agent keys", () => {
   it("stores only a hash, outside the database, and survives a restart", async () => {

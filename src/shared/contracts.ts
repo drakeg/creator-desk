@@ -66,6 +66,17 @@ export interface DesktopCore {
   useAppGoogleClient(): Promise<Result<YouTubeState>>;
   openResearchVideo(input: { videoId: string }): Promise<Result<null>>;
   researchVideos(input: import("./research").ResearchInput): Promise<Result<import("./research").ResearchResults>>;
+  listKeywords(): Promise<Result<import("./keywords").KeywordList>>;
+  checkKeyword(input: import("./keywords").CheckKeywordInput): Promise<Result<import("./keywords").KeywordList>>;
+  recheckKeyword(input: { id: string }): Promise<Result<import("./keywords").KeywordList>>;
+  trackKeyword(input: import("./keywords").TrackKeywordInput): Promise<Result<import("./keywords").KeywordList>>;
+  removeKeyword(input: { id: string }): Promise<Result<import("./keywords").KeywordList>>;
+  getKeywordIdeas(): Promise<Result<import("./keywords").KeywordIdeas>>;
+  getKeywordChecks(): Promise<Result<import("./keywords").KeywordCheckState>>;
+  setKeywordChecks(input: import("./keywords").SetKeywordChecksInput): Promise<Result<import("./keywords").KeywordCheckState>>;
+  getAudit(input: import("./channel-audit").AuditQuery): Promise<Result<import("./channel-audit").AuditRecord | null>>;
+  syncAudit(input: import("./channel-audit").AuditQuery): Promise<Result<import("./channel-audit").AuditRecord>>;
+  cancelAudit(): Promise<Result<null>>;
   getCatchUp(): Promise<Result<import("./catch-up").CatchUp>>;
   markCaughtUp(input: import("./catch-up").LastLook): Promise<Result<import("./catch-up").LastLook>>;
   listIdeas(): Promise<Result<import("./ideas").IdeaRecord[]>>;

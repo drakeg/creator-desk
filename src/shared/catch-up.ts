@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { InboxItem } from "./comments";
 import type { CompetitorEvent } from "./competitors";
+import { rankMove, rankText, type KeywordRecord } from "./keywords";
 
 const timestamp = z.iso.datetime({ offset: true });
 /** What the creator had already seen. Comments are tracked by refresh time, because one
@@ -19,6 +20,7 @@ export interface CatchUp {
   look: LastLook;
   comments: CatchUpGroup;
   competitors: CatchUpGroup;
+  ranks: CatchUpGroup;
   agents: CatchUpGroup & { drafts: number; ideas: number };
 }
 export interface AgentProposal { id: string; kind: "draft" | "idea"; agent: string; title: string; at: string }
@@ -34,11 +36,12 @@ const after = (at: string, since: string) => Date.parse(at) > Date.parse(since);
 const group = <T>(items: T[], example: (item: T) => CatchUpGroup["examples"][number]): CatchUpGroup =>
   ({ total: items.length, examples: items.slice(0, CATCH_UP_EXAMPLES).map(example) });
 
-export function catchUp({ now, seen, inbox, events, channels, proposals, videoTitles }: {
+export function catchUp({ now, seen, inbox, events, channels, proposals, videoTitles, keywords = [] }: {
   now: string; seen: LastLook | null;
   inbox: { fetchedAt: string; items: readonly InboxItem[] } | null;
   events: readonly CompetitorEvent[]; channels: ReadonlyMap<string, string>;
   proposals: readonly AgentProposal[]; videoTitles: ReadonlyMap<string, string>;
+  keywords?: readonly KeywordRecord[];
 }): CatchUp {
   const first = new Date(Date.parse(now) - FIRST_LOOK_DAYS * 86_400_000).toISOString();
   const since = seen ?? { at: first, commentsThrough: first };
@@ -47,6 +50,10 @@ export function catchUp({ now, seen, inbox, events, channels, proposals, videoTi
   // Comments already reviewed in the inbox need no second look here.
   const comments = (inbox?.items ?? []).filter(item => item.unread && after(item.updatedAt, since.commentsThrough))
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const ranks = newest(keywords.flatMap(record => {
+    const move = rankMove(record.points);
+    return move?.notable ? [{ record, ...move }] : [];
+  }));
   const agents = newest(proposals);
   return {
     since: seen?.at ?? null,
@@ -56,6 +63,10 @@ export function catchUp({ now, seen, inbox, events, channels, proposals, videoTi
     })),
     competitors: group(newest(events).filter(event => !event.seen), event => ({
       id: event.id, text: `${KINDS[event.kind]}: ${shorten(event.title)}`, detail: channels.get(event.channelId) ?? "Watched channel",
+    })),
+    ranks: group(ranks, ({ record, from, to }) => ({
+      id: record.id, text: `${record.keyword}: ${rankText(to, record.points.at(-1)!.results)}`,
+      detail: `was ${rankText(from, record.points.at(-2)!.results)}`,
     })),
     agents: {
       ...group(agents, item => ({

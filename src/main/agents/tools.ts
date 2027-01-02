@@ -4,6 +4,8 @@ import type { AgentKey, AgentScope } from "../../shared/agents";
 import { commentInsights } from "../../shared/comment-insights";
 import { selectInboxItems } from "../../shared/comments";
 import { BREAKOUT_RATIO, rankCompetitorVideos } from "../../shared/competitors";
+import { auditVideos, sourceLabel, sourceShares } from "../../shared/channel-audit";
+import { keywordMeasures, rankMove } from "../../shared/keywords";
 import { ideaDraft, ideaProgress } from "../../shared/ideas";
 import { draftFromOptimization, optimizationAdvice, optimizationRequest } from "../../shared/optimization";
 import { lostReferences, MAX_TAGS_LENGTH, tagsLength } from "../../shared/suggestions";
@@ -11,12 +13,15 @@ import type { Store } from "../storage/store";
 import { DraftVersions } from "../storage/draft-versions";
 import { Ideas } from "../storage/ideas";
 import type { Competitors } from "../youtube/competitors";
+import { savedKeywordIdeas } from "../youtube/keyword-ideas";
+import type { Keywords } from "../youtube/keywords";
 import type { YouTube } from "../youtube/service";
 
 export interface AgentContext {
   store: Store;
-  youtube: Pick<YouTube, "state" | "history" | "evidence" | "commentsInbox" | "optimizeVideo">;
+  youtube: Pick<YouTube, "state" | "history" | "evidence" | "commentsInbox" | "optimizeVideo" | "latestAudit">;
   competitors: () => Pick<Competitors, "list">;
+  keywords: () => Pick<Keywords, "list">;
   /** Reserves one of today's YouTube lookups for agents. */
   useYouTube: () => void;
 }
@@ -119,6 +124,37 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       return { total: events.length, changes: events.slice(0, most).map(event => ({
         channel: names.get(event.channelId) ?? null, videoId: event.videoId, title: event.title, kind: event.kind,
         noticedAt: event.at, titleBefore: event.before, views: event.views, perHour: event.perHour, ratio: event.ratio,
+      })) };
+    }),
+  tool("channel_audit", "read",
+    `The newest saved channel audit: views, watch time and subscribers against the period before, where views came from, the searches that brought viewers, and subscribers gained per video. "level" compares a video with the channel's own videos of similar length. ${UNTRUSTED}`,
+    z.object({ limit: limit(200) }).strict(), ({ limit: most }, context) => {
+      const audit = context.youtube.latestAudit();
+      if (!audit) return { audit: null, note: "No audit is saved yet. The creator refreshes it in Dashboard, under Channel audit." };
+      const { data, query, fetchedAt } = audit;
+      const videos = auditVideos(data.videos, uploads(context));
+      return {
+        startDate: query.startDate, endDate: query.endDate, fetchedAt, total: data.total,
+        previous: { startDate: data.previous.startDate, endDate: data.previous.endDate, total: data.previous.total },
+        sources: sourceShares(data.sources, data.previous.sources).map(({ code, ...row }) => ({ source: sourceLabel(code), ...row })),
+        searchTerms: data.terms.map(([term, views, minutes]) => ({ term, views, minutes })),
+        videoCount: videos.length, leastViewedLeftOut: data.partial, videos: videos.slice(0, most),
+      };
+    }),
+  tool("keyword_ideas", "read",
+    `Keywords found in saved data: searches that brought viewers, topics several viewers mention, and phrases watched channels share. "covered" names an existing title that already says it. These are not search volumes. ${UNTRUSTED}`,
+    z.object({ limit: limit(60) }).strict(), ({ limit: most }, context) => {
+      const { ideas, audit } = savedKeywordIdeas(context);
+      return { total: ideas.length, searchTermDates: audit, ideas: ideas.slice(0, most) };
+    }),
+  tool("keyword_ranks", "read",
+    `The creator's saved keywords: where the channel's best video ranked at each check, and plain measures of the first 10 results. A null position means it was not among the results returned. ${UNTRUSTED}`,
+    z.object({ limit: limit(30) }).strict(), ({ limit: most }, { keywords, youtube }) => {
+      const saved = keywords().list().keywords;
+      const subscribers = youtube.state().snapshot?.subscribers ?? null;
+      return { total: saved.length, keywords: saved.slice(0, most).map(record => ({
+        keyword: record.keyword, region: record.region, checks: record.points, change: rankMove(record.points),
+        bestVideo: record.snapshot?.best ?? null, firstResults: keywordMeasures(record, subscribers),
       })) };
     }),
   tool("list_ideas", "read", "Saved video ideas and how far each has been prepared. Check here before proposing one.",

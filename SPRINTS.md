@@ -23,10 +23,20 @@ Build a usable, privacy-aware **vidIQ alternative** for creators and small conte
 
 **Definition of done:** PR linked; acceptance tests, lint, typecheck, unit tests, installed-app E2E, packaging, and high-severity npm audit gate green; badge validator green where applicable; documentation updated; security and release impact noted. An incomplete macOS/Windows/Linux job is not a successful release.
 
-## Release checkpoint — v0.22.0 (in progress)
+## Keywords and channel audit increment (in review, for v0.23.0)
+
+- **Channel audit:** subscribers gained and lost per video, traffic sources and YouTube search terms for chosen dates, beside the same number of days before.
+- **Keyword ideas:** from those search terms, topics in comments and phrases that watched channels share. Each idea names its evidence.
+- **Keyword checks and rank tracking:** best rank in the first 50 results per country, plain counts of the first 10, and opt-in checks every 1, 3 or 7 days with a notification and a Dashboard entry for large moves.
+- **Agents:** `channel_audit`, `keyword_ideas` and `keyword_ranks`, all read only.
+- **Searches:** the daily limit is now 40 per channel, shared by topics, checks and tracking, with 15 kept for manual use. Google now gives searches their own allowance of 100 a day.
+- **Boundaries:** no search volume, no combined score, no new Google permission, dependency, database migration or paid service. See [keywords and channel audit](docs/KEYWORDS-AND-AUDIT.md).
+- **Open verification:** a real channel's audit, search terms and ranks. CI uses synthetic data.
+
+## Release checkpoint — v0.22.0 (published January 1, 2027)
 
 - **Scope:** Minor release with cleaner Shorts cuts, installed AI models, more AI providers and the catch-up card ([#194](https://github.com/drakeg/creator-desk/pull/194)).
-- **Gate:** all four native builds, then all seven downloads checked against `SHA256SUMS.txt`.
+- **Published:** [v0.22.0](https://github.com/drakeg/creator-desk/releases/tag/v0.22.0) from `ca99f70`, with all four native builds green. All seven downloads match `SHA256SUMS.txt`.
 - **Open verification:** real footage, a real speech model and real provider accounts.
 
 ## Cleaner Shorts and catch-up increment (merged in [#194](https://github.com/drakeg/creator-desk/pull/194), for v0.22.0)
